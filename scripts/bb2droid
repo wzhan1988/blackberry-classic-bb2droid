@@ -1,0 +1,7 @@
+#!/bin/bash
+# Run the bb2droid installer with the configuration kept in this project folder.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export BB2DROID_CONFIG_DIR="${BB2DROID_CONFIG_DIR:-$ROOT/bb2droid-config}"
+cd "$ROOT/bb2droid-0.2.2-testkeys-standard-test-keys"
+exec python3 installer/bb2droid "$@"

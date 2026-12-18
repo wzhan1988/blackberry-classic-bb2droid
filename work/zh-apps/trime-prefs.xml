@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="vibrate_on_key_press" value="false" />
+    <boolean name="vibrate_on_key_repeat" value="false" />
+    <boolean name="expand_keypress_area" value="false" />
+    <boolean name="sound_on_keypress" value="false" />
+    <string name="horizontal_candidate_mode">NEVER_FILL</string>
+    <boolean name="hide_input_bar" value="false" />
+    <boolean name="vibrate_on_key_release" value="false" />
+    <boolean name="hide_key_hint" value="false" />
+    <boolean name="hook_ctrl_cv" value="false" />
+    <boolean name="hook_shift_num" value="false" />
+    <boolean name="speak_on_keypress" value="false" />
+    <boolean name="speak_on_commit" value="false" />
+    <string name="keyboard_landscape_mode">NEVER</string>
+    <boolean name="hook_shift_arrow" value="true" />
+    <boolean name="hook_ctrl_a" value="false" />
+    <string name="profile_data_storage_mode">APP_STORAGE</string>
+    <boolean name="hide_key_symbol" value="false" />
+    <boolean name="hook_shift_symbol" value="false" />
+    <int name="general__pid" value="6598" />
+    <boolean name="hook_ctrl_lr" value="false" />
+    <boolean name="show_key_popup" value="false" />
+    <string name="selected_theme">trime</string>
+    <boolean name="custom_sound_effect_enabled" value="false" />
+    <boolean name="use_soft_cursor" value="true" />
+    <boolean name="hook_ctrl_zy" value="false" />
+    <boolean name="hook_shift_space" value="false" />
+    <string name="show_candidates_window">SYSTEM_DEFAULT</string>
+</map>

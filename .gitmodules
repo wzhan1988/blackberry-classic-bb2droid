@@ -1,0 +1,6 @@
+[submodule "bb10-macos-guide"]
+	path = bb10-macos-guide
+	url = https://github.com/7noemo/bb10-macos-guide.git
+[submodule "bb2droid-src"]
+	path = bb2droid-src
+	url = https://github.com/giannoccarol/bb2droid.git

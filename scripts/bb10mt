@@ -1,0 +1,5 @@
+#!/bin/bash
+# Wrapper for the AutoRoot bb10mt tool (Apple Silicon / Intel build chosen by the guide's launcher).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$ROOT/bb10-macos-guide/bb10-root/bb10mt" "$@"

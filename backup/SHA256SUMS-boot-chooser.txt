@@ -1,0 +1,3 @@
+450ad2eeebdca347284868c0f1089b3aa4532d804e61f828d8a736abb9b6b4f9  backup/boot-chooser-en-local.bar
+06cd0f10bdc2674fd205910741541b6554793850eb95c676733000f4c9c59835  backup/boot-chooser-original-release.bar
+216400df61d6cebe0474a06368da413ca24f932a5b4e0dbf26c3df07fcbc401e  backup/boot-chooser-zh.bar

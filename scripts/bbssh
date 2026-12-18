@@ -1,0 +1,8 @@
+#!/bin/bash
+# Root SSH to 169.254.0.1 through the paramiko relay used by the macOS guide.
+# The guide's sshd only accepts ssh-rsa (SHA-1), which modern OpenSSH clients may refuse.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export BB10_KEY="${BB10_KEY:-$ROOT/keys/bb10_root_rsa}"
+export BB10_PYLIB="${BB10_PYLIB:-$ROOT/tools/pylibs}"
+exec "$ROOT/bb10-macos-guide/scripts/bbssh" "$@"

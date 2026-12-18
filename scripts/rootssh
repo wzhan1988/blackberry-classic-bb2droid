@@ -1,0 +1,16 @@
+#!/bin/bash
+# Root SSH to the phone over its USB network (169.254.0.1), with the old algorithms
+# the BB10 sshd offers. Same options as the bb2droid installer uses.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HOST="${BB10_HOST:-169.254.0.1}"
+exec ssh -C \
+  -i "$ROOT/keys/bb10_root_rsa" \
+  -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o "UserKnownHostsFile=\"$ROOT/bb2droid-config/known_hosts\"" \
+  -o StrictHostKeyChecking=accept-new \
+  -o HostKeyAlgorithms=ssh-rsa -o PubkeyAcceptedAlgorithms=ssh-rsa \
+  -o KexAlgorithms=diffie-hellman-group14-sha1 \
+  -o Ciphers=aes128-ctr -o MACs=hmac-sha1 \
+  -o ConnectTimeout=20 \
+  root@"$HOST" "$@"

@@ -1,0 +1,2 @@
+216400df61d6cebe0474a06368da413ca24f932a5b4e0dbf26c3df07fcbc401e  boot-chooser-zh.bar
+06cd0f10bdc2674fd205910741541b6554793850eb95c676733000f4c9c59835  fallback/boot-chooser-original-release.bar

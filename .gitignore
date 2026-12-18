@@ -1,0 +1,58 @@
+# 大体积下载、解包与缓存（可通过各目录内 SHA256 清单重新获取/校验）
+/downloads/
+/build-deps/
+/logs/
+/.cache/
+/tools/pylibs/
+/bb2droid-0.2.2-testkeys-standard-test-keys/
+
+# 私钥与设备登录材料（只保留公钥）
+/keys/*
+!/keys/bb10_root_rsa.pub
+
+# 安装器运行时配置与日志
+/bb2droid-config/logs/
+
+# 运行期容器镜像、产物、二进制
+*.img
+*.exe
+*.apk
+*.bar
+*.zip
+*.7z
+*.bin
+*.so
+*.so.*
+*.jar
+*.dex
+*.smali
+*.log
+
+# work/ 下只保留刻意写的文档、脚本与补丁记录，派生数据全部忽略
+/work/*
+!/work/battery-check/
+/work/battery-check/*
+!/work/battery-check/diagnosis.md
+!/work/wifi-fix/
+/work/wifi-fix/*
+!/work/wifi-fix/profile.py.modified
+!/work/zh-apps/
+/work/zh-apps/*
+!/work/zh-apps/README-zh.md
+!/work/zh-apps/SHA256SUMS
+!/work/zh-apps/apk-list.txt
+!/work/zh-apps/build-localized.sh
+!/work/zh-apps/inject.sh
+!/work/zh-apps/inject-trime.sh
+!/work/zh-apps/make-launcher-zh.py
+!/work/zh-apps/sign-testkey.sh
+!/work/zh-apps/trime-default.custom.yaml
+!/work/zh-apps/trime-prefs.xml
+
+# 截图仅作为临时现场记录
+*.png
+*.jpg
+*.jpeg
+
+# 设备 SSH host key，属于本机运行期材料，克隆后自动生成
+/bb2droid-config/known_hosts

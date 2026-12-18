@@ -1,0 +1,2 @@
+# bb2droid installer configuration (kept inside the project folder)
+ssh_key=~/Downloads/BlackBerry Classic/keys/bb10_root_rsa
