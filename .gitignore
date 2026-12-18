@@ -57,3 +57,6 @@
 
 # 设备 SSH host key，属于本机运行期材料，克隆后自动生成
 /bb2droid-config/known_hosts
+
+# 本地详细实验记录，不随仓库同步
+/README.local.md
