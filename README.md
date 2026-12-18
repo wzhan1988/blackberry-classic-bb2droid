@@ -9,6 +9,23 @@
 > 流程不能直接照做：需要先升级到官方 10.3.3.3216，而且仍然属于未验证的 SQC100-5
 > 路线，详见第 8 节。
 
+## 效果预览
+
+以下均为这台 **SQC100-5** 的实机截图（2026-12-18）：BB10 下的中文 Boot Chooser、
+Android 11 中文化后的桌面与同文输入法，以及电池计量器读取失败的诊断现场。
+
+<p align="center">
+  <img src="docs/images/boot-chooser-zh.png" width="300" alt="Boot Chooser 简体中文主界面">
+  <img src="docs/images/boot-chooser-settings-zh.png" width="300" alt="Boot Chooser 简体中文设置页">
+</p>
+<p align="center">
+  <img src="docs/images/android-home-zh.png" width="300" alt="Android 桌面与中文化的系统应用">
+  <img src="docs/images/trime-pinyin.png" width="300" alt="同文输入法简体拼音与候选词">
+</p>
+<p align="center">
+  <img src="docs/images/battery-gauge-missing.png" width="300" alt="电池页面提示读取电池计量器时出现问题">
+</p>
+
 ## 1. 方案
 
 这不是传统刷机：不写 boot 分区、不刷固件、不改 BB10。手机仍然先启动 BB10，由
@@ -310,3 +327,28 @@ bb2droid 官方只测试过 SQC100-1 + 10.3.3.3216，README 明确写着其他 C
 ```bash
 git submodule update --init --recursive
 ```
+
+## 10. 鸣谢
+
+本项目只是把社区的成果整理并串起来，核心工作都不是本仓库完成的。特别感谢：
+
+- **[giannoccarol/bb2droid](https://github.com/giannoccarol/bb2droid)** ——
+  BlackBerry Classic 的 bb2droid 0.2.2 发布包、安装器、Boot Chooser 和安装文档；
+  也感谢其上游 **[meowingwhitey/bb2droid](https://github.com/meowingwhitey/bb2droid)** 及所有贡献者，
+  BB10→Linux 交接、内核、Boot Chooser、安装器和 Android 设备树都来自他们的工作。
+  完整名单见 bb2droid 的
+  [Credits & Acknowledgements](https://github.com/giannoccarol/bb2droid#credits--acknowledgements)。
+- **Oleksandr（bb10root）/ [bb10.root.sx](https://bb10.root.sx/)** ——
+  BB10 Root 研究、AutoRoot v4 和 `bb10mt` 刷机工具；本项目能拿到 root 全靠这些工作。
+- **[7noemo/bb10-macos-guide](https://github.com/7noemo/bb10-macos-guide)** ——
+  macOS 上刷机与 Root 的中文指南及配套脚本。
+- **AOSP 与 LineageOS** —— Android 11（LineageOS 18.1）及其构建、测试签名体系；
+  **Linux 内核社区、Qualcomm、Sony 与 followmsi** —— MSM8960 平台、驱动与内核基础。
+- **[同文输入法 Trime](https://github.com/osfans/trime) / Rime** ——
+  本项目使用的 GPL-3.0 中文输入法；**Noto Sans CJK 与 DejaVu** ——
+  Boot Chooser 中文化与界面字体。
+- **所有 BlackBerry 10 / Classic 社区的资料、固件归档与文档作者** ——
+  包括 bb10.root.sx、pb-appstore、CrackBerry 等，具体出处见第 7 节与
+  `bb10-macos-guide/README.md` 的致谢。
+
+本仓库不重新分发上述第三方二进制；相关文件与本机截图仅用于记录个人设备的准备和实验过程。

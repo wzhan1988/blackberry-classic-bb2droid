@@ -53,6 +53,7 @@
 *.png
 *.jpg
 *.jpeg
+!/docs/images/*.png
 
 # 设备 SSH host key，属于本机运行期材料，克隆后自动生成
 /bb2droid-config/known_hosts
