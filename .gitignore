@@ -49,6 +49,10 @@
 !/work/zh-apps/trime-default.custom.yaml
 !/work/zh-apps/trime-prefs.xml
 
+# dev 电话镜像汉化源码、补丁与修复说明
+!/work/zh-source/
+!/work/zh-source/**
+
 # 截图仅作为临时现场记录
 *.png
 *.jpg

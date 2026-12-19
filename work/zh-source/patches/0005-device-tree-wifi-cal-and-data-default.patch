@@ -1,0 +1,31 @@
+diff --git a/device/blackberry/classic/telephony/telephony.prop b/device/blackberry/classic/telephony/telephony.prop
+index 0c1ee3b..3c545d5 100644
+--- a/device/blackberry/classic/telephony/telephony.prop
++++ b/device/blackberry/classic/telephony/telephony.prop
+@@ -17,11 +17,9 @@ rild.libpath=/vendor/lib/libril-q20.so
+ # interface of BAM-DMUX channel 0. -l auto: rmnet0 (which the kernel starts in 802.3) gets raw IP and the QoS header
+ # as WDA reports the port's format. Context vendor_rild_libpath_prop (telephony/sepolicy/property_contexts).
+ rild.libargs=-d /dev/smdcntl0 -i rmnet0 -l auto
+-# Data held at first (upstream's choice): SETUP_DATA_CALL answers a temporary failure (retry in 60 s) and the modem
+-# and rmnet0 are left alone, so the A2 BAM takeover does not happen by itself in the first minute of boot. To let
+-# it go ahead on the running phone: setprop vendor.q20.ril.data on (then "svc data disable; svc data enable");
+-# setprop vendor.q20.ril.data hold holds new requests again. Context vendor_default_prop.
+-ro.vendor.q20.ril.data_default=hold
++# Mobile data allowed by default in this build (upstream's default is hold). To hold new requests on a running
++# phone: setprop vendor.q20.ril.data hold. Context vendor_default_prop.
++ro.vendor.q20.ril.data_default=on
+ 
+ # This image has telephony. For the release assembly, as ro.vendor.q20.bluetooth=1 is for Bluetooth (not checked
+ # there yet: telephony stays out of releases until step T9 of the plan). Context vendor_default_prop.
+diff --git a/device/blackberry/classic/wifi/q20-firmware.txt b/device/blackberry/classic/wifi/q20-firmware.txt
+index b083867..a3d2d01 100644
+--- a/device/blackberry/classic/wifi/q20-firmware.txt
++++ b/device/blackberry/classic/wifi/q20-firmware.txt
+@@ -17,5 +17,7 @@
+ #              2.2.0.6, which takes a225_pm4.fw, built into the kernel)
+ wifi-fw 88b544951be2bbea9c50177ef8cb86480235301d1015e1e63ac14ddd4360b48a 402240
+ wifi-cal 87f76029ea4899fdf42819d473dad524ba968a509c17cff8f040a30c1c942225 1831
++# Additional verified hardware variant (Classic calibration file from this phone's firmware area)
++wifi-cal 04456394b09e2a887ddb8261d203038e254a4ba96afebaa79c3c2295ad4a7067 1831
+ bt-patch 99856a92be72df50df6bf67a675073ed1a7eb950de1f2b5ef33fd6635db5d460 55295
+ gpu-pm4p5 096a8abaf484e74a4f084d3cdd396cc2809d7f89cee3f25645a629a845ea37cf 9220

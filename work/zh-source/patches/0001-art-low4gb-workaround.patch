@@ -1,0 +1,25 @@
+diff --git a/art/libartbase/base/mem_map.cc b/art/libartbase/base/mem_map.cc
+index 03e8218..b68aac3 100644
+--- a/art/libartbase/base/mem_map.cc
++++ b/art/libartbase/base/mem_map.cc
+@@ -1186,7 +1186,19 @@ void* MemMap::MapInternal(void* addr,
+ #else
+ #if defined(__LP64__)
+   if (low_4gb && addr == nullptr) {
+-    flags |= MAP_32BIT;
++    // MAP_32BIT is ignored when x86_64 host tools run under an emulator on an arm64 host.
++    // Ask for hints below 4 GiB and keep the result only if it lies there.
++    const uintptr_t kLimit = static_cast<uintptr_t>(4) << 30;
++    for (uintptr_t hint = 16 * 1024 * 1024; hint + length < kLimit; hint += 16 * 1024 * 1024) {
++      void* candidate = TargetMMap(reinterpret_cast<void*>(hint), length, prot, flags, fd, offset);
++      if (candidate != MAP_FAILED) {
++        if (reinterpret_cast<uintptr_t>(candidate) + length < kLimit) {
++          return candidate;
++        }
++        TargetMUnmap(candidate, length);
++      }
++    }
++    return MAP_FAILED;
+   }
+ #endif
+   actual = TargetMMap(addr, length, prot, flags, fd, offset);

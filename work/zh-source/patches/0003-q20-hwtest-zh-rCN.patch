@@ -1,0 +1,1909 @@
+diff --git a/device/blackberry/classic/hwtest-app/AndroidManifest.xml b/device/blackberry/classic/hwtest-app/AndroidManifest.xml
+index 53bc916..be7bf68 100644
+--- a/device/blackberry/classic/hwtest-app/AndroidManifest.xml
++++ b/device/blackberry/classic/hwtest-app/AndroidManifest.xml
+@@ -10,8 +10,8 @@
+ -->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     package="org.bb2droid.hwtest"
+-    android:versionCode="1"
+-    android:versionName="1.0">
++    android:versionCode="2"
++    android:versionName="1.1">
+ 
+     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="32" />
+ 
+@@ -28,7 +28,7 @@
+     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+ 
+     <application
+-        android:label="Q20 Hardware Test"
++        android:label="@string/app_name"
+         android:icon="@drawable/ic_launcher"
+         android:theme="@style/Theme.HwTest"
+         android:allowBackup="false"
+diff --git a/device/blackberry/classic/hwtest-app/res/values-zh-rCN/strings.xml b/device/blackberry/classic/hwtest-app/res/values-zh-rCN/strings.xml
+new file mode 100644
+index 0000000..12c577d
+--- /dev/null
++++ b/device/blackberry/classic/hwtest-app/res/values-zh-rCN/strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!-- Copyright The bb2droid Authors -->
++<resources>
++    <string name="app_name">Q20 硬件测试</string>
++</resources>
+diff --git a/device/blackberry/classic/hwtest-app/res/values/strings.xml b/device/blackberry/classic/hwtest-app/res/values/strings.xml
+new file mode 100644
+index 0000000..7bdde4e
+--- /dev/null
++++ b/device/blackberry/classic/hwtest-app/res/values/strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!-- Copyright The bb2droid Authors -->
++<resources>
++    <string name="app_name">Q20 Hardware Test</string>
++</resources>
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/AudioScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/AudioScreen.java
+index 6bef855..3c18f10 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/AudioScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/AudioScreen.java
+@@ -63,21 +63,21 @@ final class AudioScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Audio";
++        return "音频";
+     }
+ 
+     @Override
+     String hint() {
+-        return "F: freq · P: tone · M: record · L: listen";
++        return "F：频率 · P：音调 · M：录音 · L：试听";
+     }
+ 
+     @Override
+     View build() {
+         LinearLayout col = Ui.col(act);
+         col.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(8));
+-        col.addView(Ui.text(act, "No sound expected yet: the speaker and earpiece are not driven by the kernel. "
+-                + "The tone and playback still run, so errors and a stuck play position show up here.", 13, Ui.WARN));
+-        col.addView(Ui.section(act, "Tone"));
++        col.addView(Ui.text(act, "暂时不会有声音：扬声器和听筒尚未由内核驱动。"
++                + "音调与回放仍会运行，因此错误和卡住的播放位置会在这里显示出来。", 13, Ui.WARN));
++        col.addView(Ui.section(act, "音调"));
+         LinearLayout r1 = Ui.row(act);
+         freqBtn = Ui.button(act, "", v -> cycleFreq());
+         playBtn = Ui.button(act, "", v -> toggleTone());
+@@ -87,18 +87,18 @@ final class AudioScreen extends Screen {
+         first = freqBtn;
+         toneStatus = Ui.mono(act, 13);
+         col.addView(toneStatus);
+-        col.addView(Ui.section(act, "Microphone (5 s, memory only)"));
++        col.addView(Ui.section(act, "麦克风（5 秒，仅内存）"));
+         LinearLayout r2 = Ui.row(act);
+-        r2.addView(Ui.button(act, "Record 5 s (M)", v -> record()), Ui.cell());
+-        r2.addView(Ui.button(act, "Listen (L)", v -> listen()), Ui.cell());
++        r2.addView(Ui.button(act, "录音 5 秒 (M)", v -> record()), Ui.cell());
++        r2.addView(Ui.button(act, "试听 (L)", v -> listen()), Ui.cell());
+         col.addView(r2);
+         meter = new ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal);
+         meter.setMax(100);
+         col.addView(meter, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(14)));
+         micStatus = Ui.mono(act, 13);
+-        micStatus.setText("Not recorded yet.");
++        micStatus.setText("尚未录音。");
+         col.addView(micStatus);
+-        col.addView(Ui.section(act, "Volumes and routes"));
++        col.addView(Ui.section(act, "音量与输出路由"));
+         vols = Ui.mono(act, 13);
+         col.addView(vols);
+         updateButtons();
+@@ -155,8 +155,8 @@ final class AudioScreen extends Screen {
+     }
+ 
+     private void updateButtons() {
+-        freqBtn.setText(Ui.f("Frequency %d Hz (F)", FREQS[freq]));
+-        playBtn.setText(tone != null ? "■ Stop tone (P)" : "▶ Play tone (P)");
++        freqBtn.setText(Ui.f("频率 %d Hz (F)", FREQS[freq]));
++        playBtn.setText(tone != null ? "■ 停止音调 (P)" : "▶ 播放音调 (P)");
+     }
+ 
+     private void cycleFreq() {
+@@ -168,7 +168,7 @@ final class AudioScreen extends Screen {
+     private void toggleTone() {
+         if (tone != null) {
+             stopTone();
+-            toneStatus.setText("Stopped.");
++            toneStatus.setText("已停止。");
+         } else {
+             startTone();
+         }
+@@ -187,9 +187,9 @@ final class AudioScreen extends Screen {
+             tone.setLoopPoints(0, buf.length, -1);
+             tone.play();
+             lastHead = -1;
+-            toneStatus.setText(Ui.f("Playing %d Hz, 48 kHz mono, media stream.", f));
++            toneStatus.setText(Ui.f("正在播放 %d Hz，48 kHz 单声道，媒体流。", f));
+         } catch (RuntimeException ex) {
+-            toneStatus.setText("AudioTrack failed: " + ex.getMessage());
++            toneStatus.setText("AudioTrack 失败：" + ex.getMessage());
+             stopTone();
+         }
+     }
+@@ -235,14 +235,14 @@ final class AudioScreen extends Screen {
+     private void record() {
+         if (recording) return;
+         if (act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+-            micStatus.setText("Asking for the microphone permission…");
++            micStatus.setText("正在请求麦克风权限…");
+             act.requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 7);
+             return;
+         }
+         stopPlayback();
+         recording = true;
+         level = 0;
+-        micStatus.setText("Recording 5 s… speak or tap near the microphone.");
++        micStatus.setText("正在录音 5 秒…请在麦克风附近说话或敲击。");
+         recThread = new Thread(this::recordLoop, "hwtest-mic");
+         recThread.start();
+     }
+@@ -251,7 +251,7 @@ final class AudioScreen extends Screen {
+     void onPermission(String permission, boolean granted) {
+         if (!Manifest.permission.RECORD_AUDIO.equals(permission)) return;
+         if (granted) record();
+-        else micStatus.setText("Microphone permission denied.");
++        else micStatus.setText("麦克风权限被拒绝。");
+     }
+ 
+     /** Runs on the recording thread. Posts results back to the main thread. */
+@@ -280,10 +280,10 @@ final class AudioScreen extends Screen {
+                 final int p = pos;
+                 act.handler.post(() -> showLevel(p));
+             }
+-            result = Ui.f("Recorded %.1f s · peak %s", pos / (float) MIC_RATE, dbfs(peak))
+-                    + (peak == 0 ? "\nAll samples are zero: the microphone path gives silence." : "\nPress L to listen.");
++            result = Ui.f("已录制 %.1f 秒 · 峰值 %s", pos / (float) MIC_RATE, dbfs(peak))
++                    + (peak == 0 ? "\n所有采样均为零：麦克风通路只有静音。" : "\n按 L 试听。");
+         } catch (RuntimeException ex) {
+-            result = "Recording failed: " + ex.getMessage();
++            result = "录音失败：" + ex.getMessage();
+         } finally {
+             if (r != null) {
+                 try {
+@@ -313,18 +313,18 @@ final class AudioScreen extends Screen {
+         // dBFS from -60 to 0 mapped onto the bar.
+         double db = level > 0 ? 20 * Math.log10(level / 32768.0) : -90;
+         meter.setProgress((int) Math.max(0, Math.min(100, (db + 60) * 100 / 60)));
+-        micStatus.setText(Ui.f("Recording… %.1f s · level %s", pos / (float) MIC_RATE, dbfs(level)));
++        micStatus.setText(Ui.f("正在录音… %.1f 秒 · 电平 %s", pos / (float) MIC_RATE, dbfs(level)));
+     }
+ 
+     private static String dbfs(int peak) {
+-        if (peak <= 0) return "silence";
++        if (peak <= 0) return "静音";
+         return Ui.f("%.1f dBFS", 20 * Math.log10(peak / 32768.0));
+     }
+ 
+     private void listen() {
+         if (recording) return;
+         if (rec == null || recLen == 0) {
+-            micStatus.setText("Nothing recorded yet: press M first.");
++            micStatus.setText("尚未录音：请先按 M。");
+             return;
+         }
+         stopPlayback();
+@@ -333,9 +333,9 @@ final class AudioScreen extends Screen {
+             int w = playback.write(rec, 0, recLen);
+             if (w < 0) throw new IllegalStateException("write() returned " + w);
+             playback.play();
+-            micStatus.setText(Ui.f("Playing back %.1f s.", recLen / (float) MIC_RATE));
++            micStatus.setText(Ui.f("正在播放 %.1f 秒。", recLen / (float) MIC_RATE));
+         } catch (RuntimeException ex) {
+-            micStatus.setText("Playback failed: " + ex.getMessage());
++            micStatus.setText("回放失败：" + ex.getMessage());
+             stopPlayback();
+         }
+     }
+@@ -345,32 +345,32 @@ final class AudioScreen extends Screen {
+         if (tone != null) {
+             int head = tone.getPlaybackHeadPosition();
+             AudioDeviceInfo d = tone.getRoutedDevice();
+-            toneStatus.setText(Ui.f("Playing %d Hz · position %s · underruns %d\nrouted to %s", FREQS[freq],
+-                    lastHead < 0 ? "…" : head != lastHead ? "moving" : "STUCK", tone.getUnderrunCount(), d != null ? type(d.getType()) : "none"));
++            toneStatus.setText(Ui.f("正在播放 %d Hz · 位置 %s · 欠载 %d\n输出到 %s", FREQS[freq],
++                    lastHead < 0 ? "…" : head != lastHead ? "正常推进" : "卡住", tone.getUnderrunCount(), d != null ? type(d.getType()) : "无"));
+             lastHead = head;
+         }
+         if (am == null) {
+-            vols.setText("AudioManager not available.");
++            vols.setText("AudioManager 不可用。");
+             return;
+         }
+         int[] streams = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION,
+             AudioManager.STREAM_ALARM, AudioManager.STREAM_VOICE_CALL, AudioManager.STREAM_SYSTEM};
+-        String[] names = {"media", "ring", "notification", "alarm", "call", "system"};
++        String[] names = {"媒体", "铃声", "通知", "闹钟", "通话", "系统"};
+         StringBuilder b = new StringBuilder();
+         for (int i = 0; i < streams.length; i++) {
+             b.append(Ui.f("%-13s %2d/%-2d%s\n", names[i], am.getStreamVolume(streams[i]), am.getStreamMaxVolume(streams[i]),
+-                    am.isStreamMute(streams[i]) ? " muted" : ""));
++                    am.isStreamMute(streams[i]) ? " 已静音" : ""));
+         }
+         int rm = am.getRingerMode();
+-        b.append("ringer mode   ").append(rm == AudioManager.RINGER_MODE_NORMAL ? "sound" : rm == AudioManager.RINGER_MODE_VIBRATE ? "vibrate" : "silent");
+-        b.append(" · mic muted ").append(Ui.yes(am.isMicrophoneMute()));
+-        b.append("\noutputs ").append(devices(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)));
+-        b.append("\ninputs  ").append(devices(am.getDevices(AudioManager.GET_DEVICES_INPUTS)));
++        b.append("铃声模式      ").append(rm == AudioManager.RINGER_MODE_NORMAL ? "响铃" : rm == AudioManager.RINGER_MODE_VIBRATE ? "振动" : "静音");
++        b.append(" · 麦克风已静音：").append(Ui.yes(am.isMicrophoneMute()));
++        b.append("\n输出    ").append(devices(am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)));
++        b.append("\n输入    ").append(devices(am.getDevices(AudioManager.GET_DEVICES_INPUTS)));
+         vols.setText(b);
+     }
+ 
+     private static String devices(AudioDeviceInfo[] ds) {
+-        if (ds.length == 0) return "none";
++        if (ds.length == 0) return "无";
+         StringBuilder b = new StringBuilder();
+         for (AudioDeviceInfo d : ds) {
+             if (b.length() > 0) b.append(", ");
+@@ -381,19 +381,19 @@ final class AudioScreen extends Screen {
+ 
+     static String type(int t) {
+         switch (t) {
+-            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE: return "earpiece";
+-            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "speaker";
+-            case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "headset";
+-            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: return "headphones";
++            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE: return "听筒";
++            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER: return "扬声器";
++            case AudioDeviceInfo.TYPE_WIRED_HEADSET: return "耳麦";
++            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES: return "耳机";
+             case AudioDeviceInfo.TYPE_BLUETOOTH_SCO: return "bt-sco";
+             case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP: return "bt-a2dp";
+-            case AudioDeviceInfo.TYPE_BUILTIN_MIC: return "mic";
+-            case AudioDeviceInfo.TYPE_TELEPHONY: return "telephony";
+-            case AudioDeviceInfo.TYPE_USB_DEVICE: return "usb";
+-            case AudioDeviceInfo.TYPE_USB_HEADSET: return "usb-headset";
++            case AudioDeviceInfo.TYPE_BUILTIN_MIC: return "麦克风";
++            case AudioDeviceInfo.TYPE_TELEPHONY: return "通话";
++            case AudioDeviceInfo.TYPE_USB_DEVICE: return "USB";
++            case AudioDeviceInfo.TYPE_USB_HEADSET: return "USB 耳麦";
+             case 25: return "remote-submix";   // AudioDeviceInfo.TYPE_REMOTE_SUBMIX, which Android 11 does not name
+             case AudioDeviceInfo.TYPE_FM_TUNER: return "fm";
+-            default: return "type " + t;
++            default: return "类型 " + t;
+         }
+     }
+ }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/BatteryScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/BatteryScreen.java
+index 33ec87b..98d1426 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/BatteryScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/BatteryScreen.java
+@@ -45,7 +45,7 @@ final class BatteryScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Battery & Thermal";
++        return "电池与温度";
+     }
+ 
+     @Override
+@@ -57,7 +57,7 @@ final class BatteryScreen extends Screen {
+         col.addView(big);
+         detail = Ui.mono(act, 14);
+         col.addView(detail);
+-        col.addView(Ui.section(act, "Thermal"));
++        col.addView(Ui.section(act, "温度"));
+         thermal = Ui.mono(act, 14);
+         col.addView(thermal);
+         ScrollView sv = new ScrollView(act);
+@@ -108,7 +108,7 @@ final class BatteryScreen extends Screen {
+         if (detail == null) return;
+         StringBuilder b = new StringBuilder();
+         if (last == null) {
+-            big.setText("No battery broadcast");
++            big.setText("无电池广播");
+         } else {
+             int level = last.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+             int scale = last.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+@@ -118,37 +118,37 @@ final class BatteryScreen extends Screen {
+             big.setTextColor(pct < 0 ? Ui.DIM : pct <= 15 ? Ui.BAD : pct <= 30 ? Ui.WARN : Ui.GOOD);
+             int mv = last.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1);
+             int temp = last.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+-            b.append(Ui.f("level      %d/%d", level, scale));
+-            b.append(Ui.f("\nvoltage    %s", mv > 0 ? Ui.f("%.3f V", mv / 1000.0) : "?"));
+-            b.append(Ui.f("\ntemp       %s", temp != Integer.MIN_VALUE ? Ui.f("%.1f °C", temp / 10.0) : "?"));
+-            b.append("\nhealth     ").append(health(last.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)));
+-            b.append("\nplugged    ").append(plugged(last.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)));
+-            b.append("\npresent    ").append(Ui.yes(last.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)));
++            b.append(Ui.f("电量       %d/%d", level, scale));
++            b.append(Ui.f("\n电压       %s", mv > 0 ? Ui.f("%.3f V", mv / 1000.0) : "?"));
++            b.append(Ui.f("\n温度       %s", temp != Integer.MIN_VALUE ? Ui.f("%.1f °C", temp / 10.0) : "?"));
++            b.append("\n健康       ").append(health(last.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)));
++            b.append("\n接入       ").append(plugged(last.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)));
++            b.append("\n存在       ").append(Ui.yes(last.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)));
+             String tech = last.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY);
+-            b.append(" · ").append(tech != null && !tech.isEmpty() ? tech : "technology ?");
+-            b.append("\nlow        ").append(Ui.yes(last.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false)));
++            b.append(" · ").append(tech != null && !tech.isEmpty() ? tech : "技术 ?");
++            b.append("\n低电       ").append(Ui.yes(last.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false)));
+         }
+         if (bm != null) {
+-            b.append("\ncurrent    ").append(microAmps(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)))
+-                    .append(" now, ").append(microAmps(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE))).append(" avg");
++            b.append("\n电流       ").append(microAmps(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)))
++                    .append(" 当前，").append(microAmps(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE))).append(" 平均");
+             int cc = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+             int cap = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+-            b.append("\ncharge     ").append(cc > 0 && cc != Integer.MAX_VALUE ? Ui.f("%d mAh", cc / 1000) : "?")
+-                    .append(" · capacity ").append(cap >= 0 && cap != Integer.MIN_VALUE ? cap + " %" : "?");
+-            b.append("\ncharging   ").append(Ui.yes(bm.isCharging()));
++            b.append("\n充电计数   ").append(cc > 0 && cc != Integer.MAX_VALUE ? Ui.f("%d mAh", cc / 1000) : "?")
++                    .append(" · 容量 ").append(cap >= 0 && cap != Integer.MIN_VALUE ? cap + " %" : "?");
++            b.append("\n充电中     ").append(Ui.yes(bm.isCharging()));
+             long left = bm.computeChargeTimeRemaining();
+-            if (left > 0) b.append(Ui.f(" · full in %d min", left / 60000));
++            if (left > 0) b.append(Ui.f(" · 充满还需 %d 分钟", left / 60000));
+         }
+-        b.append("\nupdated    ").append(lastAt > 0 ? Ui.clock(lastAt) : "—").append(" (battery broadcast)");
++        b.append("\n更新时间   ").append(lastAt > 0 ? Ui.clock(lastAt) : "—").append("（电池广播）");
+         detail.setText(b);
+ 
+         StringBuilder t = new StringBuilder();
+         if (pm != null) {
+-            t.append("status     ").append(thermal(thermalStatus)).append(" since ").append(Ui.clock(thermalAt));
++            t.append("状态       ").append(thermal(thermalStatus)).append(" 自 ").append(Ui.clock(thermalAt));
+             float hr = pm.getThermalHeadroom(10);
+-            t.append("\nheadroom   ").append(Float.isNaN(hr) ? "not supported" : Ui.f("%.2f (1.0 = throttling)", hr));
+-            t.append("\npower save ").append(Ui.yes(pm.isPowerSaveMode())).append(" · idle ").append(Ui.yes(pm.isDeviceIdleMode()))
+-                    .append(" · interactive ").append(Ui.yes(pm.isInteractive()));
++            t.append("\n余量       ").append(Float.isNaN(hr) ? "不支持" : Ui.f("%.2f（1.0 = 降频）", hr));
++            t.append("\n省电模式   ").append(Ui.yes(pm.isPowerSaveMode())).append(" · 空闲 ").append(Ui.yes(pm.isDeviceIdleMode()))
++                    .append(" · 交互 ").append(Ui.yes(pm.isInteractive()));
+         }
+         int shown = 0;
+         int misses = 0;
+@@ -168,10 +168,10 @@ final class BatteryScreen extends Screen {
+                     temp = raw;
+                 }
+             }
+-            t.append(Ui.f("\nzone %-2d %-18s %s", i, type.length() > 18 ? type.substring(0, 18) : type, temp));
++            t.append(Ui.f("\n区域 %-2d %-18s %s", i, type.length() > 18 ? type.substring(0, 18) : type, temp));
+             shown++;
+         }
+-        if (shown == 0) t.append("\nkernel thermal zones: not readable");
++        if (shown == 0) t.append("\n内核温度区：无法读取");
+         thermal.setText(t);
+     }
+ 
+@@ -182,45 +182,45 @@ final class BatteryScreen extends Screen {
+ 
+     static String status(int s) {
+         switch (s) {
+-            case BatteryManager.BATTERY_STATUS_CHARGING: return "Charging";
+-            case BatteryManager.BATTERY_STATUS_DISCHARGING: return "Discharging";
+-            case BatteryManager.BATTERY_STATUS_NOT_CHARGING: return "Not charging";
+-            case BatteryManager.BATTERY_STATUS_FULL: return "Full";
+-            default: return "Unknown";
++            case BatteryManager.BATTERY_STATUS_CHARGING: return "充电中";
++            case BatteryManager.BATTERY_STATUS_DISCHARGING: return "放电中";
++            case BatteryManager.BATTERY_STATUS_NOT_CHARGING: return "未充电";
++            case BatteryManager.BATTERY_STATUS_FULL: return "已充满";
++            default: return "未知";
+         }
+     }
+ 
+     static String health(int h) {
+         switch (h) {
+-            case BatteryManager.BATTERY_HEALTH_GOOD: return "good";
+-            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "overheat";
+-            case BatteryManager.BATTERY_HEALTH_DEAD: return "dead";
+-            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "over voltage";
+-            case BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE: return "failure";
+-            case BatteryManager.BATTERY_HEALTH_COLD: return "cold";
+-            default: return "unknown";
++            case BatteryManager.BATTERY_HEALTH_GOOD: return "良好";
++            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "过热";
++            case BatteryManager.BATTERY_HEALTH_DEAD: return "损坏";
++            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "电压过高";
++            case BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE: return "故障";
++            case BatteryManager.BATTERY_HEALTH_COLD: return "过冷";
++            default: return "未知";
+         }
+     }
+ 
+     static String plugged(int p) {
+-        if (p == 0) return "no (on battery)";
++        if (p == 0) return "否（电池供电）";
+         StringBuilder b = new StringBuilder();
+         if ((p & BatteryManager.BATTERY_PLUGGED_AC) != 0) b.append("AC ");
+         if ((p & BatteryManager.BATTERY_PLUGGED_USB) != 0) b.append("USB ");
+-        if ((p & BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0) b.append("wireless ");
++        if ((p & BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0) b.append("无线 ");
+         return b.length() == 0 ? "? (" + p + ")" : b.toString().trim();
+     }
+ 
+     static String thermal(int s) {
+         switch (s) {
+-            case PowerManager.THERMAL_STATUS_NONE: return "NONE";
+-            case PowerManager.THERMAL_STATUS_LIGHT: return "LIGHT";
+-            case PowerManager.THERMAL_STATUS_MODERATE: return "MODERATE";
+-            case PowerManager.THERMAL_STATUS_SEVERE: return "SEVERE";
+-            case PowerManager.THERMAL_STATUS_CRITICAL: return "CRITICAL";
+-            case PowerManager.THERMAL_STATUS_EMERGENCY: return "EMERGENCY";
+-            case PowerManager.THERMAL_STATUS_SHUTDOWN: return "SHUTDOWN";
+-            default: return "unknown";
++            case PowerManager.THERMAL_STATUS_NONE: return "正常";
++            case PowerManager.THERMAL_STATUS_LIGHT: return "轻微";
++            case PowerManager.THERMAL_STATUS_MODERATE: return "中等";
++            case PowerManager.THERMAL_STATUS_SEVERE: return "严重";
++            case PowerManager.THERMAL_STATUS_CRITICAL: return "紧急";
++            case PowerManager.THERMAL_STATUS_EMERGENCY: return "紧急";
++            case PowerManager.THERMAL_STATUS_SHUTDOWN: return "关机保护";
++            default: return "未知";
+         }
+     }
+ }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/DisplayScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/DisplayScreen.java
+index 484e80e..f70afdc 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/DisplayScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/DisplayScreen.java
+@@ -26,7 +26,7 @@ import android.widget.TextView;
+ 
+ /** Display: solid colours, gradients, grid, a 60 Hz motion test with measured frame gaps, and window brightness. */
+ final class DisplayScreen extends Screen {
+-    private static final String[] MODES = {"Solid colours", "Gradients", "Grid & edges", "Motion 60 Hz"};
++    private static final String[] MODES = {"纯色", "渐变", "网格与边缘", "60 Hz 动态测试"};
+ 
+     private PatternView pattern;
+     private TextView briText;
+@@ -39,12 +39,12 @@ final class DisplayScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Display";
++        return "显示";
+     }
+ 
+     @Override
+     String hint() {
+-        return "Alt+1…4 · Back: home";
++        return "Alt+1…4 · 返回：桌面";
+     }
+ 
+     @Override
+@@ -64,8 +64,8 @@ final class DisplayScreen extends Screen {
+             }
+             col.addView(row);
+         }
+-        col.addView(Ui.text(act, "In a pattern: Space, tap or → next · ← back · Back: leave", 12, Ui.DIM));
+-        col.addView(Ui.section(act, "Window brightness (this app only)"));
++        col.addView(Ui.text(act, "测试图案中：空格、点击或 → 下一个 · ← 上一个 · 返回：退出", 12, Ui.DIM));
++        col.addView(Ui.section(act, "窗口亮度（仅此应用）"));
+         seek = new SeekBar(act);
+         seek.setMin(1);
+         seek.setMax(100);
+@@ -88,7 +88,7 @@ final class DisplayScreen extends Screen {
+         });
+         col.addView(seek);
+         LinearLayout row = Ui.row(act);
+-        row.addView(Ui.button(act, "Follow system brightness", v -> setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)), Ui.cell());
++        row.addView(Ui.button(act, "跟随系统亮度", v -> setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)), Ui.cell());
+         col.addView(row);
+         briText = Ui.mono(act, 13);
+         col.addView(briText);
+@@ -109,21 +109,21 @@ final class DisplayScreen extends Screen {
+         StringBuilder b = new StringBuilder();
+         if (d != null) {
+             Display.Mode m = d.getMode();
+-            b.append(Ui.f("panel %d×%d @ %.1f Hz (mode %d)", m.getPhysicalWidth(), m.getPhysicalHeight(), m.getRefreshRate(), m.getModeId()));
++            b.append(Ui.f("面板 %d×%d @ %.1f Hz（模式 %d）", m.getPhysicalWidth(), m.getPhysicalHeight(), m.getRefreshRate(), m.getModeId()));
+             Display.Mode[] all = d.getSupportedModes();
+             if (all.length > 1) {
+-                b.append("\nmodes");
++                b.append("\n模式");
+                 for (Display.Mode x : all) b.append(Ui.f(" %d×%d@%.0f", x.getPhysicalWidth(), x.getPhysicalHeight(), x.getRefreshRate()));
+             }
+         }
+         android.graphics.Rect wb = act.getWindowManager().getCurrentWindowMetrics().getBounds();
+-        b.append(Ui.f("\nwindow %d×%d px · %d dpi (%.2fx) · %.0f×%.0f dp", wb.width(), wb.height(), dm.densityDpi, dm.density,
++        b.append(Ui.f("\n窗口 %d×%d px · %d dpi（%.2fx）· %.0f×%.0f dp", wb.width(), wb.height(), dm.densityDpi, dm.density,
+                 wb.width() / dm.density, wb.height() / dm.density));
+         double inch = Math.hypot(wb.width() / dm.xdpi, wb.height() / dm.ydpi);
+-        b.append(Ui.f("\nxdpi %.0f ydpi %.0f → diagonal %.2f in (Q20: 3.5 in, ~294 ppi)", dm.xdpi, dm.ydpi, inch));
++        b.append(Ui.f("\nxdpi %.0f ydpi %.0f → 对角线 %.2f 英寸（Q20：3.5 英寸，约 294 ppi）", dm.xdpi, dm.ydpi, inch));
+         if (d != null) {
+-            b.append("\nrotation ").append(d.getRotation() * 90).append("° · wide colour ").append(Ui.yes(d.isWideColorGamut()))
+-                    .append(" · HDR types ").append(d.getHdrCapabilities() != null ? d.getHdrCapabilities().getSupportedHdrTypes().length : 0);
++            b.append("\n旋转 ").append(d.getRotation() * 90).append("° · 广色域 ").append(Ui.yes(d.isWideColorGamut()))
++                    .append(" · HDR 类型 ").append(d.getHdrCapabilities() != null ? d.getHdrCapabilities().getSupportedHdrTypes().length : 0);
+         }
+         return b.toString();
+     }
+@@ -155,9 +155,9 @@ final class DisplayScreen extends Screen {
+         }
+         String kb = Ui.read("/sys/class/leds/lcd-backlight/brightness");
+         String km = Ui.read("/sys/class/leds/lcd-backlight/max_brightness");
+-        briText.setText((w < 0 ? "window: follows system" : Ui.f("window: %.0f %%", w * 100))
+-                + Ui.f("\nsystem setting %d/255 · auto %s", systemBrightness(), mode == 1 ? "on" : mode == 0 ? "off" : "?")
+-                + "\nkernel lcd-backlight " + (kb != null ? kb + (km != null ? "/" + km : "") : "not readable"));
++        briText.setText((w < 0 ? "窗口：跟随系统" : Ui.f("窗口：%.0f %%", w * 100))
++                + Ui.f("\n系统设置 %d/255 · 自动 %s", systemBrightness(), mode == 1 ? "开" : mode == 0 ? "关" : "?")
++                + "\n内核 lcd-backlight " + (kb != null ? kb + (km != null ? "/" + km : "") : "无法读取"));
+     }
+ 
+     private void showPattern(int mode) {
+@@ -211,9 +211,9 @@ final class DisplayScreen extends Screen {
+     /** Full-screen test pattern. MOTION measures frame gaps with Choreographer (vsync time of each frame). */
+     static final class PatternView extends View implements Choreographer.FrameCallback {
+         private static final int[] SOLID = {0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF, 0xFF000000, 0xFF808080};
+-        private static final String[] SOLID_NAMES = {"Red", "Green", "Blue", "White", "Black", "Grey 50 %"};
+-        private static final String[] GRAD_NAMES = {"Grey ramp", "RGB + white ramps", "32 grey steps"};
+-        private static final String[] GRID_NAMES = {"Grid, border, circle", "1-pixel lines"};
++        private static final String[] SOLID_NAMES = {"红", "绿", "蓝", "白", "黑", "50% 灰色"};
++        private static final String[] GRAD_NAMES = {"灰度渐变", "RGB + 白色渐变", "32 级灰度"};
++        private static final String[] GRID_NAMES = {"网格、边框、圆", "单像素线"};
+ 
+         private final int mode;
+         private final float refresh;
+@@ -346,7 +346,7 @@ final class DisplayScreen extends Screen {
+             if (label != null && SystemClock.uptimeMillis() < labelUntil) {
+                 t.setTextSize(Ui.sp(13));
+                 t.setTextAlign(Paint.Align.CENTER);
+-                String s = label + Ui.f("  %d/%d · Space: next · Back: leave", page + 1, pages());
++                String s = label + Ui.f("  %d/%d · 空格：下一个 · 返回：退出", page + 1, pages());
+                 float tw = t.measureText(s);
+                 p.setShader(null);
+                 p.setColor(0xC0000000);
+@@ -402,7 +402,7 @@ final class DisplayScreen extends Screen {
+                 t.setColor(0xFFB0BEC5);
+                 t.setTextSize(Ui.sp(13));
+                 t.setTextAlign(Paint.Align.CENTER);
+-                c.drawText("red border = outermost pixels · circle must look round", w / 2, h / 2 + Ui.dp(48), t);
++                c.drawText("红色边框 = 最外层像素 · 圆必须看起来是正圆", w / 2, h / 2 + Ui.dp(48), t);
+                 t.setTextAlign(Paint.Align.LEFT);
+             } else {
+                 p.setColor(0xFFFFFFFF);
+@@ -411,7 +411,7 @@ final class DisplayScreen extends Screen {
+                 t.setColor(0xFFFF5252);
+                 t.setTextSize(Ui.sp(13));
+                 t.setTextAlign(Paint.Align.CENTER);
+-                c.drawText("even grey, no beating pattern = no scaling", w / 2, Ui.dp(40), t);
++                c.drawText("灰度均匀、无拍频纹 = 无缩放", w / 2, Ui.dp(40), t);
+                 t.setTextAlign(Paint.Align.LEFT);
+             }
+             p.setAntiAlias(true);
+@@ -431,14 +431,14 @@ final class DisplayScreen extends Screen {
+             c.drawRect(x2, h * 0.28f, x2 + bar * 2, h * 0.44f, p);
+             t.setTextSize(Ui.sp(12));
+             t.setColor(0xFF90A4AE);
+-            c.drawText("white: moves by clock time, should glide evenly", Ui.dp(6), h * 0.48f, t);
+-            c.drawText("green: 6 dp per frame, slows down when frames drop", Ui.dp(6), h * 0.48f + Ui.sp(15), t);
++            c.drawText("白色：按时间推进，应均匀滑动", Ui.dp(6), h * 0.48f, t);
++            c.drawText("绿色：每帧 6 dp，掉帧时变慢", Ui.dp(6), h * 0.48f + Ui.sp(15), t);
+             float y = h * 0.48f + Ui.sp(40);
+             float lh = Ui.sp(19);
+             t.setTextSize(Ui.sp(15));
+             t.setColor(0xFFFFFFFF);
+-            c.drawText(Ui.f("FPS %s (display %.1f Hz) · frames %d", fps < 0 ? "—" : Ui.f("%.1f", fps), refresh, frames), Ui.dp(8), y, t);
+-            c.drawText(Ui.f("last %s ms · max %.1f ms · late frames %d", lastMs < 0 ? "—" : Ui.f("%.1f", lastMs), maxMs, late), Ui.dp(8), y + lh, t);
++            c.drawText(Ui.f("FPS %s（显示 %.1f Hz）· 帧数 %d", fps < 0 ? "—" : Ui.f("%.1f", fps), refresh, frames), Ui.dp(8), y, t);
++            c.drawText(Ui.f("上次 %s ms · 最大 %.1f ms · 迟到帧 %d", lastMs < 0 ? "—" : Ui.f("%.1f", lastMs), maxMs, late), Ui.dp(8), y + lh, t);
+             double period = 1000.0 / refresh;
+             String[] names = {
+                 Ui.f("< %.0f ms", period * 1.2), Ui.f("%.0f–%.0f", period * 1.2, period * 2.2), Ui.f("%.0f–%.0f", period * 2.2, period * 3.2),
+@@ -465,7 +465,7 @@ final class DisplayScreen extends Screen {
+                 c.drawText(Ui.f("%d (%.0f %%)", buckets[i], frac * 100), bx + bw + Ui.dp(6), yy + bh * 0.7f, t);
+             }
+             t.setColor(0xFF90A4AE);
+-            c.drawText("R: reset · Back: leave", Ui.dp(8), h - Ui.dp(10), t);
++            c.drawText("R：重置 · 返回：退出", Ui.dp(8), h - Ui.dp(10), t);
+         }
+     }
+ }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/KeyboardScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/KeyboardScreen.java
+index 593adf4..d26beaa 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/KeyboardScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/KeyboardScreen.java
+@@ -48,12 +48,12 @@ final class KeyboardScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Keyboard";
++        return "键盘";
+     }
+ 
+     @Override
+     String hint() {
+-        return "Back twice: home";
++        return "连按两次返回：回到桌面";
+     }
+ 
+     @Override
+@@ -90,7 +90,7 @@ final class KeyboardScreen extends Screen {
+         field.setTextSize(17);
+         field.setTextColor(Ui.TEXT);
+         field.setHintTextColor(Ui.DIM);
+-        field.setHint("Type here: Shift = capital, Alt = number/symbol");
++        field.setHint("在此输入：Shift = 大写，Alt = 数字/符号");
+         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+         field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
+         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+@@ -108,7 +108,7 @@ final class KeyboardScreen extends Screen {
+         kb.setId(View.generateViewId());
+         kb.setNextFocusDownId(field.getId());
+         field.setNextFocusUpId(kb.getId());
+-        TextView reset = Ui.button(act, "Reset", v -> reset());
++        TextView reset = Ui.button(act, "重置", v -> reset());
+         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+         lp.leftMargin = Ui.dp(6);
+         r.addView(reset, lp);
+@@ -208,27 +208,27 @@ final class KeyboardScreen extends Screen {
+     private void show(KeyEvent e) {
+         StringBuilder b = new StringBuilder();
+         if (e == null) {
+-            b.append("Press any key. Keys light while held and stay green.\n \n \n ");
++            b.append("按任意键。按住时按键会亮起，测试过会保持绿色。\n \n \n ");
+         } else {
+             int a = e.getAction();
+-            b.append(name(e.getKeyCode())).append("  scan ").append(e.getScanCode()).append("  ")
+-                    .append(a == KeyEvent.ACTION_DOWN ? "DOWN" : a == KeyEvent.ACTION_UP ? "UP" : "MULTIPLE")
+-                    .append("  repeat ").append(e.getRepeatCount());
+-            if ((e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0) b.append(" fallback");
+-            if ((e.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0) b.append(" long");
+-            if (e.isCanceled()) b.append(" canceled");
+-            b.append("\nmeta ").append(meta(e.getMetaState())).append(" · char ").append(chr(e));
++            b.append(name(e.getKeyCode())).append("  扫描 ").append(e.getScanCode()).append("  ")
++                    .append(a == KeyEvent.ACTION_DOWN ? "按下" : a == KeyEvent.ACTION_UP ? "抬起" : "多次")
++                    .append("  重复 ").append(e.getRepeatCount());
++            if ((e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0) b.append(" 回退");
++            if ((e.getFlags() & KeyEvent.FLAG_LONG_PRESS) != 0) b.append(" 长按");
++            if (e.isCanceled()) b.append(" 已取消");
++            b.append("\n修饰 ").append(meta(e.getMetaState())).append(" · 字符 ").append(chr(e));
+             InputDevice d = e.getDevice();
+-            b.append('\n').append(d != null ? d.getName() : "virtual").append(" · ").append(source(e.getSource()));
+-            b.append('\n').append(Ui.f("down %.3f s", e.getDownTime() / 1000.0));
+-            if (a == KeyEvent.ACTION_UP) b.append(Ui.f(" · held %d ms", e.getEventTime() - e.getDownTime()));
+-            b.append(Ui.f(" · reached app +%d ms", SystemClock.uptimeMillis() - e.getEventTime()));
++            b.append('\n').append(d != null ? d.getName() : "虚拟").append(" · ").append(source(e.getSource()));
++            b.append('\n').append(Ui.f("按下 %.3f s", e.getDownTime() / 1000.0));
++            if (a == KeyEvent.ACTION_UP) b.append(Ui.f(" · 持续 %d ms", e.getEventTime() - e.getDownTime()));
++            b.append(Ui.f(" · 到达应用 +%d ms", SystemClock.uptimeMillis() - e.getEventTime()));
+         }
+         info.setText(b);
+-        StringBuilder s = new StringBuilder(Ui.f("Keys seen %d/%d", kb.seen(), kb.required()));
+-        if (kb.seen() == kb.required()) s.append(" · all keys OK");
++        StringBuilder s = new StringBuilder(Ui.f("已见按键 %d/%d", kb.seen(), kb.required()));
++        if (kb.seen() == kb.required()) s.append(" · 全部按键正常");
+         if (!others.isEmpty()) {
+-            s.append(" · other:");
++            s.append(" · 其他：");
+             int skip = Math.max(0, others.size() - 4);
+             for (Map.Entry<String, Integer> o : others.entrySet()) {
+                 if (skip-- > 0) continue;
+@@ -236,9 +236,9 @@ final class KeyboardScreen extends Screen {
+             }
+         }
+         if (backArmed) {
+-            s.append("\nPress Back again to leave.");
++            s.append("\n再按一次返回键退出。");
+         } else {
+-            s.append("\nDashed keys go to the system (Q20 Keys); they light only if they arrive.");
++            s.append("\n虚线按键交由系统处理（Q20 Keys）；只在事件到达时亮起。");
+         }
+         status.setText(s);
+     }
+@@ -262,26 +262,26 @@ final class KeyboardScreen extends Screen {
+         if ((m & KeyEvent.META_META_ON) != 0) b.append("Meta ");
+         if ((m & KeyEvent.META_FUNCTION_ON) != 0) b.append("Fn ");
+         if ((m & KeyEvent.META_NUM_LOCK_ON) != 0) b.append("Num ");
+-        return b.length() == 0 ? "none" : b.toString().trim();
++        return b.length() == 0 ? "无" : b.toString().trim();
+     }
+ 
+     static String chr(KeyEvent e) {
+         int c = e.getUnicodeChar(e.getMetaState());
+-        if (c == 0) return "none";
+-        if (c < 0) return "dead key";
++        if (c == 0) return "无";
++        if (c < 0) return "死键";
+         if (c == '\n') return "Enter";
+-        if (c == ' ') return "space";
+-        if (c == 0xEF01) return "symbol picker";
++        if (c == ' ') return "空格";
++        if (c == 0xEF01) return "符号选择器";
+         if (Character.isISOControl(c)) return Ui.f("U+%04X", c);
+         return "'" + new String(Character.toChars(c)) + "'";
+     }
+ 
+     static String source(int s) {
+         StringBuilder b = new StringBuilder();
+-        if ((s & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) b.append("keyboard ");
+-        if ((s & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) b.append("dpad ");
+-        if ((s & InputDevice.SOURCE_TRACKBALL) == InputDevice.SOURCE_TRACKBALL) b.append("trackball ");
+-        return b.length() == 0 ? Ui.f("source 0x%x", s) : b.toString().trim();
++        if ((s & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) b.append("键盘 ");
++        if ((s & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) b.append("方向键 ");
++        if ((s & InputDevice.SOURCE_TRACKBALL) == InputDevice.SOURCE_TRACKBALL) b.append("轨迹球 ");
++        return b.length() == 0 ? Ui.f("来源 0x%x", s) : b.toString().trim();
+     }
+ 
+     /** The keyboard drawing. Units: the main rows are 10 keys wide. */
+@@ -326,8 +326,8 @@ final class KeyboardScreen extends Screen {
+             // Top row (toolbelt). The kernel sends the code of the action chosen in Q20 Keys, not of the key position:
+             // Back = BACK and trackpad press = DPAD_CENTER by default; Call, BlackBerry and End go to the system.
+             add("Call", null, 0, 0, 2, false, KeyEvent.KEYCODE_CALL);
+-            add("BB", "menu", 2, 0, 2, false, KeyEvent.KEYCODE_MENU);
+-            add("Press", "trackpad", 4, 0, 2, true, KeyEvent.KEYCODE_DPAD_CENTER);
++            add("BB", "菜单", 2, 0, 2, false, KeyEvent.KEYCODE_MENU);
++            add("Press", "触控板", 4, 0, 2, true, KeyEvent.KEYCODE_DPAD_CENTER);
+             add("Back", null, 6, 0, 2, true, KeyEvent.KEYCODE_BACK);
+             add("End", null, 8, 0, 2, false, KeyEvent.KEYCODE_ENDCALL);
+             letters("QWERTYUIOP", "#123()_-+@", 1.2f, 0);
+@@ -343,10 +343,10 @@ final class KeyboardScreen extends Screen {
+             add("sym", null, 6.5f, 4.2f, 1.5f, true, KeyEvent.KEYCODE_SYM);
+             add("Shift", null, 8, 4.2f, 2, true, KeyEvent.KEYCODE_SHIFT_RIGHT);
+             // Side keys and the power key on the top edge.
+-            add("Vol +", "side", 0, 5.4f, 2.5f, true, KeyEvent.KEYCODE_VOLUME_UP);
+-            add("Middle", "side", 2.5f, 5.4f, 2.5f, false, KeyEvent.KEYCODE_VOLUME_MUTE);
+-            add("Vol −", "side", 5, 5.4f, 2.5f, true, KeyEvent.KEYCODE_VOLUME_DOWN);
+-            add("Power", "top", 7.5f, 5.4f, 2.5f, false, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_WAKEUP);
++            add("Vol +", "侧键", 0, 5.4f, 2.5f, true, KeyEvent.KEYCODE_VOLUME_UP);
++            add("Middle", "侧键", 2.5f, 5.4f, 2.5f, false, KeyEvent.KEYCODE_VOLUME_MUTE);
++            add("Vol −", "侧键", 5, 5.4f, 2.5f, true, KeyEvent.KEYCODE_VOLUME_DOWN);
++            add("Power", "顶部", 7.5f, 5.4f, 2.5f, false, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_WAKEUP);
+         }
+ 
+         private void letters(String row, String alt, float y, float x0) {
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/LidScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/LidScreen.java
+index facf08b..7e3784d 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/LidScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/LidScreen.java
+@@ -41,9 +41,9 @@ final class LidScreen extends Screen {
+     }
+ 
+     static String actionName(String action) {
+-        if (Intent.ACTION_SCREEN_OFF.equals(action)) return "SCREEN OFF";
+-        if (Intent.ACTION_SCREEN_ON.equals(action)) return "SCREEN ON";
+-        if (Intent.ACTION_USER_PRESENT.equals(action)) return "unlocked";
++        if (Intent.ACTION_SCREEN_OFF.equals(action)) return "息屏";
++        if (Intent.ACTION_SCREEN_ON.equals(action)) return "亮屏";
++        if (Intent.ACTION_USER_PRESENT.equals(action)) return "解锁";
+         return String.valueOf(action);
+     }
+ 
+@@ -58,37 +58,37 @@ final class LidScreen extends Screen {
+ 
+     static void configChanged(Configuration a, Configuration b) {
+         if (a.hardKeyboardHidden != b.hardKeyboardHidden) {
+-            record("hard keyboard " + (b.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES ? "hidden" : "available"));
++            record("硬键盘" + (b.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES ? "已隐藏" : "可用"));
+         }
+         if (a.navigationHidden != b.navigationHidden) {
+-            record("navigation " + (b.navigationHidden == Configuration.NAVIGATIONHIDDEN_YES ? "hidden" : "available"));
++            record("导航" + (b.navigationHidden == Configuration.NAVIGATIONHIDDEN_YES ? "已隐藏" : "可用"));
+         }
+-        if (a.keyboard != b.keyboard) record("keyboard type " + b.keyboard);
++        if (a.keyboard != b.keyboard) record("键盘类型 " + b.keyboard);
+     }
+ 
+     private static String duration(long ms) {
+         if (ms < 1000) return ms + " ms";
+-        if (ms < 60_000) return Ui.f("%.1f s", ms / 1000.0);
+-        return Ui.f("%d min %02d s", ms / 60_000, (ms / 1000) % 60);
++        if (ms < 60_000) return Ui.f("%.1f 秒", ms / 1000.0);
++        return Ui.f("%d 分 %02d 秒", ms / 60_000, (ms / 1000) % 60);
+     }
+ 
+     @Override
+     String title() {
+-        return "Lid";
++        return "保护套";
+     }
+ 
+     @Override
+     String hint() {
+-        return "C: clear · Back: home";
++        return "C：清除 · 返回：桌面";
+     }
+ 
+     @Override
+     View build() {
+         LinearLayout col = Ui.col(act);
+         col.setPadding(Ui.dp(8), Ui.dp(4), Ui.dp(8), Ui.dp(8));
+-        col.addView(Ui.text(act, "The holster magnet works a hall switch (SW_LID). Apps cannot read it, so this list "
+-                + "records what it causes while the app is open: put the phone in the holster and take it out. "
+-                + "Each should add SCREEN OFF / SCREEN ON. Nothing added means the lid does not reach Android.", 13, Ui.DIM));
++        col.addView(Ui.text(act, "皮套磁铁驱动的是霍尔开关（SW_LID）。应用无法直接读取该开关，因此本列表会记录应用打开期间它触发的动作："
++                + "把手机放入皮套再取出，每次都应新增一条「息屏」/「亮屏」。"
++                + "若没有新增记录，说明保护套信号没有传到 Android。", 13, Ui.DIM));
+         state = Ui.mono(act, 14);
+         state.setPadding(0, Ui.dp(6), 0, Ui.dp(4));
+         col.addView(state);
+@@ -129,10 +129,10 @@ final class LidScreen extends Screen {
+         PowerManager pm = act.getSystemService(PowerManager.class);
+         Display d = act.getDisplay();
+         Configuration c = act.getResources().getConfiguration();
+-        state.setText("screen now " + (pm != null && pm.isInteractive() ? "ON (interactive)" : "OFF")
+-                + " · display " + (d != null ? displayState(d.getState()) : "?")
+-                + "\nhard keyboard " + (c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO ? "available" : "hidden")
+-                + " · " + LOG.size() + " events");
++        state.setText("当前屏幕 " + (pm != null && pm.isInteractive() ? "亮屏（可交互）" : "息屏")
++                + " · 显示 " + (d != null ? displayState(d.getState()) : "?")
++                + "\n硬键盘 " + (c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO ? "可用" : "已隐藏")
++                + " · " + LOG.size() + " 条事件");
+         StringBuilder b = new StringBuilder();
+         for (String s : LOG) b.append(s).append('\n');
+         list.setText(b);
+@@ -140,13 +140,13 @@ final class LidScreen extends Screen {
+ 
+     private static String displayState(int s) {
+         switch (s) {
+-            case Display.STATE_ON: return "ON";
+-            case Display.STATE_OFF: return "OFF";
+-            case Display.STATE_DOZE: return "DOZE";
+-            case Display.STATE_DOZE_SUSPEND: return "DOZE_SUSPEND";
+-            case Display.STATE_ON_SUSPEND: return "ON_SUSPEND";
++            case Display.STATE_ON: return "亮屏";
++            case Display.STATE_OFF: return "息屏";
++            case Display.STATE_DOZE: return "微亮(DOZE)";
++            case Display.STATE_DOZE_SUSPEND: return "微亮挂起(DOZE_SUSPEND)";
++            case Display.STATE_ON_SUSPEND: return "亮屏挂起(ON_SUSPEND)";
+             case Display.STATE_VR: return "VR";
+-            default: return "UNKNOWN";
++            default: return "未知";
+         }
+     }
+ }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/MainActivity.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/MainActivity.java
+index 2c81237..7aca7c7 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/MainActivity.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/MainActivity.java
+@@ -31,16 +31,16 @@ import android.widget.TextView;
+  */
+ public final class MainActivity extends Activity {
+     static final String[][] ITEMS = {
+-        {"Sensors", "Every sensor, live values and rate"},
+-        {"Keyboard", "All keys, Shift, Alt, Sym, text field"},
+-        {"Trackpad", "Directions, press, target game"},
+-        {"Touch", "Multi-touch paint, edges, latency"},
+-        {"Vibration", "Short, long, pattern, strength"},
+-        {"Display", "Colours, grid, 60 Hz motion, brightness"},
+-        {"Battery & Thermal", "Level, voltage, temperature"},
+-        {"Audio", "Tone, microphone, volumes"},
+-        {"Radios & System", "Bluetooth, Wi-Fi signal, CPU, RAM"},
+-        {"Lid", "Holster: screen off and on times"},
++        {"传感器", "所有传感器、实时数值与速率", "S"},
++        {"键盘", "按键、Shift/Alt/Sym、输入框", "K"},
++        {"触控板", "方向、按压、目标游戏", "T"},
++        {"触摸", "多点触摸绘画、边缘、延迟", "T"},
++        {"振动", "短振、长振、节奏、强度", "V"},
++        {"显示", "颜色、网格、60 Hz 动态、亮度", "D"},
++        {"电池与温度", "电量、电压、温度", "B"},
++        {"音频", "音调、麦克风、音量", "A"},
++        {"无线与系统", "Bluetooth、Wi-Fi 信号、CPU、RAM", "R"},
++        {"保护套", "皮套：息屏与亮屏时间", "L"},
+     };
+ 
+     final Handler handler = new Handler(Looper.getMainLooper());
+@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
+         f.addAction(Intent.ACTION_SCREEN_ON);
+         f.addAction(Intent.ACTION_USER_PRESENT);
+         registerReceiver(screenReceiver, f);
+-        LidScreen.record("app started");
++        LidScreen.record("应用已启动");
+         showHome();
+     }
+ 
+@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
+ 
+     private View buildHome() {
+         LinearLayout col = Ui.col(this);
+-        col.addView(header("Q20 Hardware Test", "Alt+number or first letter · Back: exit"));
++        col.addView(header("Q20 硬件测试", "Alt+数字或字母键 · 返回：退出"));
+         LinearLayout grid = Ui.col(this);
+         grid.setPadding(Ui.dp(3), Ui.dp(2), Ui.dp(3), Ui.dp(2));
+         for (int r = 0; r < ITEMS.length / 2; r++) {
+@@ -116,7 +116,7 @@ public final class MainActivity extends Activity {
+             grid.addView(row, Ui.fill());
+         }
+         col.addView(grid, Ui.fill());
+-        TextView foot = Ui.text(this, "No network. Keys, text and touches stay on this screen; nothing is logged.", 12, Ui.DIM);
++        TextView foot = Ui.text(this, "无网络。按键、文字和触摸仅停留在本屏幕，不会记录任何内容。", 12, Ui.DIM);
+         foot.setPadding(Ui.dp(8), 0, Ui.dp(8), Ui.dp(4));
+         col.addView(foot);
+         tiles[0].setFocusedByDefault(true);
+@@ -159,7 +159,7 @@ public final class MainActivity extends Activity {
+             for (int i = 0; i < tiles.length; i++) if (tiles[i].isFocused()) start = i;
+             for (int k = 1; k <= ITEMS.length; k++) {
+                 int j = (start + k) % ITEMS.length;
+-                if (ITEMS[j][0].charAt(0) == up) {
++                if (ITEMS[j][2].charAt(0) == up) {
+                     tiles[j].requestFocusFromTouch();
+                     return true;
+                 }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Screen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Screen.java
+index 181b078..dbb5114 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Screen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Screen.java
+@@ -21,7 +21,7 @@ abstract class Screen {
+     abstract View build();
+ 
+     String hint() {
+-        return "Back: home";
++        return "返回：桌面";
+     }
+ 
+     /** True: no header and no system bars (touch and pattern tests). */
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorView.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorView.java
+index 590df98..e4d0648 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorView.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorView.java
+@@ -20,8 +20,8 @@ final class SensorView extends View {
+     private static final int TYPE_ORIENTATION_LEGACY = 3; // Sensor.TYPE_ORIENTATION, deprecated
+     private static final String[] XYZ = {"X", "Y", "Z"};
+     private static final String[] QUAT = {"x", "y", "z", "w"};
+-    private static final String[] EULER = {"azim", "pitch", "roll"};
+-    private static final String[] COMPASS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
++    private static final String[] EULER = {"方位角", "俯仰角", "横滚角"};
++    private static final String[] COMPASS = {"北", "东北", "东", "东南", "南", "西南", "西", "西北"};
+ 
+     private final Sensor sensor;
+     private final int type;
+@@ -111,7 +111,7 @@ final class SensorView extends View {
+             text.setTextAlign(Paint.Align.CENTER);
+             text.setTextSize(ts);
+             text.setColor(Ui.DIM);
+-            c.drawText(note != null ? note : "Waiting for the first event…", w / 2, h / 2, text);
++            c.drawText(note != null ? note : "等待首个事件…", w / 2, h / 2, text);
+             text.setTextAlign(Paint.Align.LEFT);
+             return;
+         }
+@@ -173,24 +173,24 @@ final class SensorView extends View {
+         text.setColor(Ui.WARN);
+         c.drawText(pose(ax, ay, az, g), tx, ty, text);
+         text.setColor(Ui.TEXT);
+-        c.drawText(Ui.f("left/right %+4.0f°", deg(Math.asin(Ui.clamp(nx, -1, 1)))), tx, ty + lh, text);
+-        c.drawText(Ui.f("top/bottom %+4.0f°", deg(Math.asin(Ui.clamp(ny, -1, 1)))), tx, ty + 2 * lh, text);
++        c.drawText(Ui.f("左右 %+4.0f°", deg(Math.asin(Ui.clamp(nx, -1, 1)))), tx, ty + lh, text);
++        c.drawText(Ui.f("上下 %+4.0f°", deg(Math.asin(Ui.clamp(ny, -1, 1)))), tx, ty + 2 * lh, text);
+         Display d = getDisplay();
+-        if (d != null) c.drawText("screen rotation " + d.getRotation() * 90 + "°", tx, ty + 3 * lh, text);
++        if (d != null) c.drawText("屏幕旋转 " + d.getRotation() * 90 + "°", tx, ty + 3 * lh, text);
+         text.setColor(Ui.DIM);
+-        c.drawText("bubble = higher side", tx, ty + 4.5f * lh, text);
+-        c.drawText("arrow = down", tx, ty + 5.5f * lh, text);
+-        c.drawText("flat, face up: Z ≈ +9.8", tx, ty + 6.5f * lh, text);
++        c.drawText("气泡 = 较高一侧", tx, ty + 4.5f * lh, text);
++        c.drawText("箭头 = 向下", tx, ty + 5.5f * lh, text);
++        c.drawText("平放、屏幕朝上：Z ≈ +9.8", tx, ty + 6.5f * lh, text);
+     }
+ 
+     private static String pose(float ax, float ay, float az, float g) {
+-        if (g < 2f) return "free fall?";
+-        if (Math.abs(az) > 0.8f * g) return az > 0 ? "flat, screen up" : "flat, screen down";
++        if (g < 2f) return "自由落体？";
++        if (Math.abs(az) > 0.8f * g) return az > 0 ? "平放，屏幕朝上" : "平放，屏幕朝下";
+         double a = Math.toDegrees(Math.atan2(ax, ay));
+-        if (a > -45 && a <= 45) return "upright (portrait)";
+-        if (a > 45 && a <= 135) return "left edge down";
+-        if (a < -45 && a >= -135) return "right edge down";
+-        return "upside down";
++        if (a > -45 && a <= 45) return "竖立（竖屏）";
++        if (a > 45 && a <= 135) return "左边缘朝下";
++        if (a < -45 && a >= -135) return "右边缘朝下";
++        return "上下颠倒";
+     }
+ 
+     private void drawGyro(Canvas c, float w, float h) {
+@@ -202,18 +202,18 @@ final class SensorView extends View {
+         int k = 0;
+         for (int i = 1; i < 3; i++) if (Math.abs(v[i]) > Math.abs(v[k])) k = i;
+         text.setColor(Ui.WARN);
+-        c.drawText(Math.abs(v[k]) > 0.3f ? "turning about " + XYZ[k] + (v[k] > 0 ? " (+)" : " (−)")
+-                : "at rest: what is left is the offset", pad, y + small, text);
++        c.drawText(Math.abs(v[k]) > 0.3f ? "绕 " + XYZ[k] + " 轴转动" + (v[k] > 0 ? " (+)" : " (−)")
++                : "静止：剩余值为零偏", pad, y + small, text);
+         y += small * 1.5f;
+         if (v.length >= 6) {
+             text.setColor(Ui.DIM);
+-            c.drawText(Ui.f("drift estimate %+.3f %+.3f %+.3f rad/s", v[3], v[4], v[5]), pad, y + small, text);
++            c.drawText(Ui.f("漂移估计 %+.3f %+.3f %+.3f rad/s", v[3], v[4], v[5]), pad, y + small, text);
+             y += small * 1.5f;
+         }
+         float gh = h - y - pad - small * 1.6f;
+         if (gh > Ui.dp(40)) graph(c, pad, y, w - 2 * pad, gh, 0.5f);
+         text.setColor(Ui.DIM);
+-        c.drawText("X: top edge up/down · Y: side up/down · Z: spin flat", pad, h - pad, text);
++        c.drawText("X：顶部上下倾 · Y：侧边上下倾 · Z：平放旋转", pad, h - pad, text);
+     }
+ 
+     private void drawMag(Canvas c, float w, float h) {
+@@ -226,17 +226,17 @@ final class SensorView extends View {
+         boolean earth = b >= 20 && b <= 70;
+         text.setTextSize(small);
+         text.setColor(earth ? Ui.GOOD : Ui.WARN);
+-        c.drawText(Ui.f("|B| %.1f µT · %s", b, b < 20 ? "weak (Earth: 25–65)" : earth ? "Earth-like" : "strong: magnet or metal near"),
++        c.drawText(Ui.f("|B| %.1f µT · %s", b, b < 20 ? "偏弱（地磁 25–65）" : earth ? "接近地磁" : "偏强：附近有磁铁或金属"),
+                 pad, y + small, text);
+         y += small * 1.5f;
+         if (uncal) {
+             text.setColor(Ui.DIM);
+-            c.drawText(Ui.f("bias %+.1f %+.1f %+.1f µT", v[3], v[4], v[5]), pad, y + small, text);
++            c.drawText(Ui.f("零偏 %+.1f %+.1f %+.1f µT", v[3], v[4], v[5]), pad, y + small, text);
+             y += small * 1.5f;
+         }
+         text.setColor(accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ? Ui.GOOD : Ui.WARN);
+-        c.drawText("accuracy " + SensorsScreen.accName(accuracy)
+-                + (accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ? " · move the phone in a figure 8" : ""), pad, y + small, text);
++        c.drawText("精度 " + SensorsScreen.accName(accuracy)
++                + (accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ? " · 请拿着手机画 8 字校准" : ""), pad, y + small, text);
+         y += small * 1.6f;
+         boolean tilt = grav != null && SensorManager.getRotationMatrix(rot, null, grav, mag);
+         float az;
+@@ -256,9 +256,9 @@ final class SensorView extends View {
+         c.drawText(Ui.f("%3.0f° %s", az, COMPASS[(int) ((az + 22.5f) / 45f) % 8]), tx, y + Ui.sp(34), text);
+         text.setTextSize(small);
+         text.setColor(Ui.DIM);
+-        c.drawText("magnetic heading", tx, y + Ui.sp(56), text);
+-        c.drawText(tilt ? "tilt-compensated" : "hold the phone flat", tx, y + Ui.sp(74), text);
+-        c.drawText("yellow mark = top", tx, y + Ui.sp(92), text);
++        c.drawText("磁航向", tx, y + Ui.sp(56), text);
++        c.drawText(tilt ? "已倾斜补偿" : "请平放手机", tx, y + Ui.sp(74), text);
++        c.drawText("黄色标记 = 顶部", tx, y + Ui.sp(92), text);
+     }
+ 
+     private void drawLight(Canvas c, float w, float h) {
+@@ -283,10 +283,10 @@ final class SensorView extends View {
+         for (int i = 0; i < marks.length; i++) c.drawText(marks[i], bx + bw * i / 6f, by + bh + small * 1.3f, text);
+         float ly = by + bh + small * 3.5f;
+         text.setColor(Ui.TEXT);
+-        c.drawText(Ui.f("min %.1f · max %.1f lx", minSeen, maxSeen), w / 2, ly, text);
++        c.drawText(Ui.f("最小 %.1f · 最大 %.1f lx", minSeen, maxSeen), w / 2, ly, text);
+         text.setColor(Ui.DIM);
+-        c.drawText("Cover the sensor above the screen: the number drops.", w / 2, ly + small * 1.8f, text);
+-        c.drawText("Shine a light on it: the number rises.", w / 2, ly + small * 3.3f, text);
++        c.drawText("遮住屏幕上方的传感器：数值下降。", w / 2, ly + small * 1.8f, text);
++        c.drawText("用灯光照射传感器：数值上升。", w / 2, ly + small * 3.3f, text);
+         text.setTextAlign(Paint.Align.LEFT);
+     }
+ 
+@@ -299,13 +299,13 @@ final class SensorView extends View {
+         text.setTextAlign(Paint.Align.CENTER);
+         text.setTextSize(Ui.sp(64));
+         text.setColor(Ui.TEXT);
+-        c.drawText(n ? "NEAR" : "FAR", rect.centerX(), rect.centerY() + Ui.sp(22), text);
++        c.drawText(n ? "接近" : "远离", rect.centerX(), rect.centerY() + Ui.sp(22), text);
+         text.setTextSize(ts);
+-        c.drawText(Ui.f("distance %.1f cm · max %.1f cm", d, sensor.getMaximumRange()), w / 2, rect.bottom + ts * 1.7f, text);
+-        c.drawText(Ui.f("NEAR/FAR changes: %d", changes), w / 2, rect.bottom + ts * 3.1f, text);
++        c.drawText(Ui.f("距离 %.1f cm · 最大 %.1f cm", d, sensor.getMaximumRange()), w / 2, rect.bottom + ts * 1.7f, text);
++        c.drawText(Ui.f("接近/远离变化次数：%d", changes), w / 2, rect.bottom + ts * 3.1f, text);
+         text.setTextSize(small);
+         text.setColor(Ui.DIM);
+-        c.drawText("Cover the top of the phone: NEAR. Uncover: FAR.", w / 2, rect.bottom + ts * 4.5f, text);
++        c.drawText("遮住手机顶部：接近。移开：远离。", w / 2, rect.bottom + ts * 4.5f, text);
+         text.setTextAlign(Paint.Align.LEFT);
+     }
+ 
+@@ -317,15 +317,15 @@ final class SensorView extends View {
+         float az = (deg(ori[0]) + 360f) % 360f;
+         text.setTextSize(small);
+         text.setColor(Ui.TEXT);
+-        c.drawText(Ui.f("azimuth %3.0f° · pitch %+4.0f° · roll %+4.0f°", az, deg(ori[1]), deg(ori[2])), pad, y + small, text);
++        c.drawText(Ui.f("方位角 %3.0f° · 俯仰角 %+4.0f° · 横滚角 %+4.0f°", az, deg(ori[1]), deg(ori[2])), pad, y + small, text);
+         y += small * 1.5f;
+         boolean game = type == Sensor.TYPE_GAME_ROTATION_VECTOR;
+         text.setColor(Ui.DIM);
+         if (game) {
+-            c.drawText("azimuth is relative: this fusion has no magnetometer", pad, y + small, text);
++            c.drawText("方位角为相对值：此融合算法没有磁力计", pad, y + small, text);
+             y += small * 1.5f;
+         } else if (v.length >= 5 && v[4] >= 0) {
+-            c.drawText(Ui.f("heading accuracy ±%.0f°", deg(v[4])), pad, y + small, text);
++            c.drawText(Ui.f("航向精度 ±%.0f°", deg(v[4])), pad, y + small, text);
+             y += small * 1.5f;
+         }
+         float size = Math.min(h - y - pad, w * 0.5f);
+@@ -447,7 +447,7 @@ final class SensorView extends View {
+         c.rotate(-az, cx, cy);
+         text.setTextSize(small);
+         text.setTextAlign(Paint.Align.CENTER);
+-        String[] nesw = {"N", "E", "S", "W"};
++        String[] nesw = {"北", "东", "南", "西"};
+         for (int i = 0; i < 4; i++) {
+             c.save();
+             c.rotate(i * 90, cx, cy);
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorsScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorsScreen.java
+index d9bd0c0..610cb36 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorsScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SensorsScreen.java
+@@ -26,7 +26,7 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+     private static final int[] RATES = {
+         SensorManager.SENSOR_DELAY_NORMAL, SensorManager.SENSOR_DELAY_UI, SensorManager.SENSOR_DELAY_GAME, SensorManager.SENSOR_DELAY_FASTEST,
+     };
+-    private static final String[] RATE_NAMES = {"Normal (5 Hz)", "UI (15 Hz)", "Game (50 Hz)", "Fastest"};
++    private static final String[] RATE_NAMES = {"普通 (5 Hz)", "界面 (15 Hz)", "游戏 (50 Hz)", "最快"};
+ 
+     private final SensorManager sm;
+     private final List<Sensor> sensors;
+@@ -75,12 +75,12 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+ 
+     @Override
+     String title() {
+-        return "Sensors";
++        return "传感器";
+     }
+ 
+     @Override
+     String hint() {
+-        return "Press: open · Back: home";
++        return "按压：打开 · 返回：回到桌面";
+     }
+ 
+     @Override
+@@ -101,9 +101,9 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+         col.setPadding(Ui.dp(6), Ui.dp(4), Ui.dp(6), Ui.dp(6));
+         int wake = 0;
+         for (Sensor s : sensors) if (s.isWakeUpSensor()) wake++;
+-        col.addView(Ui.text(act, Ui.f("%d sensors (%d wake-up). Open one for live values.", sensors.size(), wake), 14, Ui.DIM));
++        col.addView(Ui.text(act, Ui.f("共 %d 个传感器（%d 个唤醒型）。打开一个查看实时数值。", sensors.size(), wake), 14, Ui.DIM));
+         if (sensors.isEmpty()) {
+-            col.addView(Ui.text(act, "SensorManager reports no sensors. Check the sensor HAL (ro.hardware.sensors=q20) and android.hardware.sensors@1.0-service.", 16, Ui.WARN));
++            col.addView(Ui.text(act, "SensorManager 报告没有传感器。请检查传感器 HAL（ro.hardware.sensors=q20）和 android.hardware.sensors@1.0-service。", 16, Ui.WARN));
+         }
+         rows = new View[sensors.size()];
+         for (int i = 0; i < sensors.size(); i++) {
+@@ -134,21 +134,44 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+         String unit = unit(s.getType());
+         StringBuilder b = new StringBuilder();
+         b.append(shortType(s)).append(" (").append(s.getType()).append(") · ").append(s.getVendor()).append(" v").append(s.getVersion());
+-        b.append("\nrange ").append(num(s.getMaximumRange())).append(' ').append(unit)
+-                .append(" · resolution ").append(num(s.getResolution())).append(' ').append(unit)
++        b.append("\n量程 ").append(num(s.getMaximumRange())).append(' ').append(unit)
++                .append(" · 分辨率 ").append(num(s.getResolution())).append(' ').append(unit)
+                 .append(" · ").append(num(s.getPower())).append(" mA");
+         b.append('\n').append(mode(s.getReportingMode()));
+         int md = s.getMinDelay();
+-        if (md > 0) b.append(Ui.f(" · min delay %d µs (max %.0f Hz)", md, 1e6 / md));
+-        b.append(s.isWakeUpSensor() ? " · wake-up" : " · non-wake-up");
++        if (md > 0) b.append(Ui.f(" · 最小延迟 %d µs（最高 %.0f Hz）", md, 1e6 / md));
++        b.append(s.isWakeUpSensor() ? " · 唤醒型" : " · 非唤醒型");
+         return b.toString();
+     }
+ 
+     static String shortType(Sensor s) {
+         String t = s.getStringType();
+-        if (t == null) return "type " + s.getType();
++        if (t == null) return "类型 " + s.getType();
+         if (t.startsWith("android.sensor.")) t = t.substring(15);
+-        return t.replace('_', ' ');
++        switch (t) {
++            case "accelerometer": return "加速度计";
++            case "accelerometer_uncalibrated": return "加速度计（未校准）";
++            case "magnetic_field": return "磁力计";
++            case "magnetic_field_uncalibrated": return "磁力计（未校准）";
++            case "gyroscope": return "陀螺仪";
++            case "gyroscope_uncalibrated": return "陀螺仪（未校准）";
++            case "light": return "光线";
++            case "proximity": return "距离";
++            case "gravity": return "重力";
++            case "linear_acceleration": return "线性加速度";
++            case "rotation_vector": return "旋转矢量";
++            case "orientation": return "方向";
++            case "step_counter": return "计步器";
++            case "step_detector": return "计步检测";
++            case "pressure": return "气压";
++            case "ambient_temperature": return "环境温度";
++            case "relative_humidity": return "相对湿度";
++            case "significant_motion": return "显著运动";
++            case "game_rotation_vector": return "游戏旋转矢量";
++            case "geomagnetic_rotation_vector": return "地磁旋转矢量";
++            case "heart_rate": return "心率";
++            default: return t.replace('_', ' ');
++        }
+     }
+ 
+     static String unit(int type) {
+@@ -178,7 +201,7 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+                 return "°";
+             case Sensor.TYPE_STEP_COUNTER:
+             case Sensor.TYPE_STEP_DETECTOR:
+-                return "steps";
++                return "步";
+             case Sensor.TYPE_HEART_RATE:
+                 return "bpm";
+             default:
+@@ -188,21 +211,21 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+ 
+     static String mode(int m) {
+         switch (m) {
+-            case Sensor.REPORTING_MODE_CONTINUOUS: return "continuous";
+-            case Sensor.REPORTING_MODE_ON_CHANGE: return "on change";
+-            case Sensor.REPORTING_MODE_ONE_SHOT: return "one shot";
+-            case Sensor.REPORTING_MODE_SPECIAL_TRIGGER: return "special trigger";
+-            default: return "mode " + m;
++            case Sensor.REPORTING_MODE_CONTINUOUS: return "连续";
++            case Sensor.REPORTING_MODE_ON_CHANGE: return "变化时上报";
++            case Sensor.REPORTING_MODE_ONE_SHOT: return "单次";
++            case Sensor.REPORTING_MODE_SPECIAL_TRIGGER: return "特殊触发";
++            default: return "模式 " + m;
+         }
+     }
+ 
+     static String accName(int a) {
+         switch (a) {
+-            case SensorManager.SENSOR_STATUS_NO_CONTACT: return "no contact";
+-            case SensorManager.SENSOR_STATUS_UNRELIABLE: return "UNRELIABLE";
+-            case SensorManager.SENSOR_STATUS_ACCURACY_LOW: return "LOW";
+-            case SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM: return "MEDIUM";
+-            case SensorManager.SENSOR_STATUS_ACCURACY_HIGH: return "HIGH";
++            case SensorManager.SENSOR_STATUS_NO_CONTACT: return "无接触";
++            case SensorManager.SENSOR_STATUS_UNRELIABLE: return "不可靠";
++            case SensorManager.SENSOR_STATUS_ACCURACY_LOW: return "低";
++            case SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM: return "中";
++            case SensorManager.SENSOR_STATUS_ACCURACY_HIGH: return "高";
+             default: return "—";
+         }
+     }
+@@ -230,7 +253,7 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+         name.setSingleLine(true);
+         d.addView(name);
+         d.addView(Ui.text(act, shortType(s) + " · " + s.getVendor() + " · " + mode(s.getReportingMode())
+-                + (s.isWakeUpSensor() ? " · wake-up" : ""), 12, Ui.DIM));
++                + (s.isWakeUpSensor() ? " · 唤醒型" : ""), 12, Ui.DIM));
+         LinearLayout ctl = Ui.row(act);
+         toggle = Ui.button(act, "", v -> setOn(!on));
+         rate = Ui.button(act, "", v -> cycleRate());
+@@ -245,7 +268,7 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+         d.addView(view, Ui.fill());
+         frame.removeAllViews();
+         frame.addView(d);
+-        act.setHint("Space: on/off · R: rate · Back: list");
++        act.setHint("Space：开/关 · R：采样率 · 返回：列表");
+         count = 0;
+         lastTs = 0;
+         lastDt = -1;
+@@ -298,7 +321,7 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+     private void cycleRate() {
+         rateIdx = (rateIdx + 1) % RATES.length;
+         if (on) setOn(true);
+-        else rate.setText("Rate: " + RATE_NAMES[rateIdx]);
++        else rate.setText("采样率：" + RATE_NAMES[rateIdx]);
+     }
+ 
+     private void setOn(boolean want) {
+@@ -306,9 +329,9 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+         stop();
+         on = want;
+         if (on && !paused) start();
+-        toggle.setText(on ? "● Running (Space)" : "○ Stopped (Space)");
++        toggle.setText(on ? "● 运行中（Space）" : "○ 已停止（Space）");
+         toggle.setTextColor(on ? Ui.GOOD : Ui.DIM);
+-        rate.setText("Rate: " + RATE_NAMES[rateIdx]);
++        rate.setText("采样率：" + RATE_NAMES[rateIdx]);
+     }
+ 
+     private void start() {
+@@ -320,17 +343,17 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+                     onEvent(ev.values, ev.timestamp, -9);
+                     act.handler.post(() -> {
+                         if (cur != null) setOn(false);
+-                        if (view != null) view.note("Triggered at " + Ui.clock(System.currentTimeMillis()) + ". One-shot: press Space to arm again.");
++                        if (view != null) view.note("触发于 " + Ui.clock(System.currentTimeMillis()) + "。单次传感器：按 Space 重新启用。");
+                     });
+                 }
+             };
+             boolean ok = sm.requestTriggerSensor(trigger, cur);
+-            view.note(ok ? "Armed: waiting for the trigger (one-shot sensor)." : "requestTriggerSensor() failed.");
++            view.note(ok ? "已启用：等待触发（单次传感器）。" : "requestTriggerSensor() 调用失败。");
+             if (!ok) trigger = null;
+             return;
+         }
+         boolean ok = sm.registerListener(this, cur, RATES[rateIdx]);
+-        if (!ok) view.note("registerListener() failed: the HAL did not accept this sensor.");
++        if (!ok) view.note("registerListener() 调用失败：HAL 未接受此传感器。");
+         if (helper != null && helper != cur) sm.registerListener(this, helper, RATES[rateIdx]);
+     }
+ 
+@@ -385,9 +408,9 @@ final class SensorsScreen extends Screen implements SensorEventListener {
+             winStartNs = now;
+             winCount = count;
+         }
+-        String l1 = Ui.f("%s Hz · events %d · accuracy %s", hz < 0 ? "—" : Ui.f("%.1f", hz), count, accName(accuracy));
+-        String l2 = lastDt < 0 ? "gap — · lag —"
+-                : Ui.f("gap %.2f ms (1 s: %.1f–%.1f) · lag %.1f ms", lastDt, shownMin, shownMax, lagMs);
++        String l1 = Ui.f("%s Hz · 事件 %d · 精度 %s", hz < 0 ? "—" : Ui.f("%.1f", hz), count, accName(accuracy));
++        String l2 = lastDt < 0 ? "间隔 — · 延迟 —"
++                : Ui.f("间隔 %.2f ms（1 s：%.1f–%.1f） · 延迟 %.1f ms", lastDt, shownMin, shownMax, lagMs);
+         stats.setText(l1 + "\n" + l2);
+     }
+ 
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SystemScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SystemScreen.java
+index c41d225..686ed08 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SystemScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/SystemScreen.java
+@@ -32,24 +32,24 @@ import android.widget.TextView;
+  */
+ final class SystemScreen extends Screen {
+     private static final String[][] FEATURES = {
+-        {"bluetooth", PackageManager.FEATURE_BLUETOOTH},
+-        {"bluetooth LE", PackageManager.FEATURE_BLUETOOTH_LE},
+-        {"wifi", PackageManager.FEATURE_WIFI},
+-        {"nfc", PackageManager.FEATURE_NFC},
+-        {"gps", PackageManager.FEATURE_LOCATION_GPS},
+-        {"telephony", PackageManager.FEATURE_TELEPHONY},
+-        {"camera back", PackageManager.FEATURE_CAMERA},
+-        {"camera front", PackageManager.FEATURE_CAMERA_FRONT},
+-        {"microphone", PackageManager.FEATURE_MICROPHONE},
+-        {"audio output", PackageManager.FEATURE_AUDIO_OUTPUT},
+-        {"usb host", PackageManager.FEATURE_USB_HOST},
+-        {"multitouch", PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH_DISTINCT},
+-        {"accelerometer", PackageManager.FEATURE_SENSOR_ACCELEROMETER},
+-        {"gyroscope", PackageManager.FEATURE_SENSOR_GYROSCOPE},
+-        {"compass", PackageManager.FEATURE_SENSOR_COMPASS},
+-        {"light", PackageManager.FEATURE_SENSOR_LIGHT},
+-        {"proximity", PackageManager.FEATURE_SENSOR_PROXIMITY},
+-        {"vulkan", PackageManager.FEATURE_VULKAN_HARDWARE_VERSION},
++        {"蓝牙", PackageManager.FEATURE_BLUETOOTH},
++        {"蓝牙 LE", PackageManager.FEATURE_BLUETOOTH_LE},
++        {"Wi-Fi", PackageManager.FEATURE_WIFI},
++        {"NFC", PackageManager.FEATURE_NFC},
++        {"GPS", PackageManager.FEATURE_LOCATION_GPS},
++        {"通话", PackageManager.FEATURE_TELEPHONY},
++        {"后置相机", PackageManager.FEATURE_CAMERA},
++        {"前置相机", PackageManager.FEATURE_CAMERA_FRONT},
++        {"麦克风", PackageManager.FEATURE_MICROPHONE},
++        {"音频输出", PackageManager.FEATURE_AUDIO_OUTPUT},
++        {"USB 主机", PackageManager.FEATURE_USB_HOST},
++        {"多点触控", PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH_DISTINCT},
++        {"加速度计", PackageManager.FEATURE_SENSOR_ACCELEROMETER},
++        {"陀螺仪", PackageManager.FEATURE_SENSOR_GYROSCOPE},
++        {"指南针", PackageManager.FEATURE_SENSOR_COMPASS},
++        {"光线", PackageManager.FEATURE_SENSOR_LIGHT},
++        {"距离", PackageManager.FEATURE_SENSOR_PROXIMITY},
++        {"Vulkan", PackageManager.FEATURE_VULKAN_HARDWARE_VERSION},
+     };
+ 
+     private TextView radios;
+@@ -69,17 +69,17 @@ final class SystemScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Radios & System";
++        return "无线与系统";
+     }
+ 
+     @Override
+     View build() {
+         LinearLayout col = Ui.col(act);
+         col.setPadding(Ui.dp(8), Ui.dp(2), Ui.dp(8), Ui.dp(8));
+-        col.addView(Ui.section(act, "Radios (refreshes every 2 s)"));
++        col.addView(Ui.section(act, "无线（每 2 秒刷新）"));
+         radios = Ui.mono(act, 13);
+         col.addView(radios);
+-        col.addView(Ui.section(act, "System"));
++        col.addView(Ui.section(act, "系统"));
+         system = Ui.mono(act, 13);
+         system.setText(system());
+         col.addView(system);
+@@ -103,48 +103,48 @@ final class SystemScreen extends Screen {
+     private String radios() {
+         PackageManager pm = act.getPackageManager();
+         StringBuilder b = new StringBuilder();
+-        b.append("bluetooth  ");
++        b.append("蓝牙       ");
+         BluetoothManager bm = act.getSystemService(BluetoothManager.class);
+         BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
+         if (ad == null) {
+-            b.append(pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH) ? "no adapter" : "not present");
++            b.append(pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH) ? "无适配器" : "不存在");
+         } else {
+             try {
+                 b.append(btState(ad.getState()));
+             } catch (SecurityException e) {
+-                b.append("state needs a permission");
++                b.append("状态需要权限");
+             }
+         }
+-        b.append("\nwifi       ");
++        b.append("\nWi-Fi      ");
+         WifiManager wm = act.getSystemService(WifiManager.class);
+         if (wm == null) {
+-            b.append("not present");
++            b.append("不存在");
+         } else {
+             b.append(wifiState(wm.getWifiState()));
+             ConnectivityManager cm = act.getSystemService(ConnectivityManager.class);
+             Network n = cm != null ? cm.getActiveNetwork() : null;
+             NetworkCapabilities nc = n != null ? cm.getNetworkCapabilities(n) : null;
+             if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+-                b.append(" · connected");
+-                b.append(nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? " · internet ok" : " · no internet check");
++                b.append(" · 已连接");
++                b.append(nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? " · 互联网正常" : " · 未检测互联网");
+                 TransportInfo ti = nc.getTransportInfo();
+                 int rssi = Integer.MIN_VALUE;
+                 if (ti instanceof WifiInfo) {
+                     WifiInfo wi = (WifiInfo) ti;
+                     rssi = wi.getRssi();
+-                    b.append(Ui.f("\n           %d MHz (%s) · link %d Mbps · %s", wi.getFrequency(), wi.getFrequency() > 4900 ? "5 GHz" : "2.4 GHz",
++                    b.append(Ui.f("\n           %d MHz (%s) · 链路 %d Mbps · %s", wi.getFrequency(), wi.getFrequency() > 4900 ? "5 GHz" : "2.4 GHz",
+                             wi.getLinkSpeed(), standard(wi.getWifiStandard())));
+                 }
+                 if (rssi == Integer.MIN_VALUE || rssi <= -127) rssi = nc.getSignalStrength();
+                 if (rssi != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED && rssi > -127) {
+                     int lvl = wm.calculateSignalLevel(rssi);
+-                    b.append(Ui.f("\n           signal %d dBm · level %d/%d %s", rssi, lvl, wm.getMaxSignalLevel(), bars(lvl, wm.getMaxSignalLevel())));
++                    b.append(Ui.f("\n           信号 %d dBm · 强度 %d/%d %s", rssi, lvl, wm.getMaxSignalLevel(), bars(lvl, wm.getMaxSignalLevel())));
+                 }
+             } else {
+-                b.append(" · not connected");
++                b.append(" · 未连接");
+             }
+         }
+-        b.append("\nfeatures  ");
++        b.append("\n特性       ");
+         int col = 0;
+         for (String[] f : FEATURES) {
+             String item = (pm.hasSystemFeature(f[1]) ? "+" : "-") + f[0];
+@@ -166,16 +166,16 @@ final class SystemScreen extends Screen {
+ 
+     private String system() {
+         StringBuilder b = new StringBuilder();
+-        b.append("model      ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append(')');
+-        b.append("\nsoc        ").append(buildField("SOC_MANUFACTURER")).append(' ').append(buildField("SOC_MODEL")).append(" · board ").append(Build.BOARD);
+-        b.append("\nandroid    ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(") · patch ")
++        b.append("型号       ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append(')');
++        b.append("\nSoC        ").append(buildField("SOC_MANUFACTURER")).append(' ').append(buildField("SOC_MODEL")).append(" · 主板 ").append(Build.BOARD);
++        b.append("\nAndroid    ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(") · 补丁 ")
+                 .append(Build.VERSION.SECURITY_PATCH);
+-        b.append("\nbuild      ").append(Build.DISPLAY);
++        b.append("\n构建       ").append(Build.DISPLAY);
+         b.append("\n           ").append(Build.TYPE).append(' ').append(Build.TAGS);
+-        b.append("\nkernel     ").append(System.getProperty("os.version"));
+-        b.append("\nabi        ").append(String.join(" ", Build.SUPPORTED_ABIS));
++        b.append("\n内核       ").append(System.getProperty("os.version"));
++        b.append("\nABI        ").append(String.join(" ", Build.SUPPORTED_ABIS));
+         int cores = Runtime.getRuntime().availableProcessors();
+-        b.append("\ncpu        ").append(cores).append(" cores online");
++        b.append("\nCPU        ").append(cores).append(" 个核心在线");
+         String online = Ui.read("/sys/devices/system/cpu/online");
+         if (online != null) b.append(" (").append(online).append(')');
+         for (int i = 0; i < 8; i++) {
+@@ -183,38 +183,38 @@ final class SystemScreen extends Screen {
+             String cur = Ui.read("/sys/devices/system/cpu/cpu" + i + "/cpufreq/scaling_cur_freq");
+             String gov = Ui.read("/sys/devices/system/cpu/cpu" + i + "/cpufreq/scaling_governor");
+             if (max == null && cur == null) continue;
+-            b.append(Ui.f("\n  cpu%d     %s / %s MHz · %s", i, mhz(cur), mhz(max), gov != null ? gov : "?"));
++            b.append(Ui.f("\n  CPU%d     %s / %s MHz · %s", i, mhz(cur), mhz(max), gov != null ? gov : "?"));
+         }
+         ActivityManager am = act.getSystemService(ActivityManager.class);
+         if (am != null) {
+             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+             am.getMemoryInfo(mi);
+-            b.append("\nram        ").append(Ui.mb(mi.totalMem)).append(" total · ").append(Ui.mb(mi.availMem)).append(" free")
+-                    .append(mi.lowMemory ? " · LOW" : "");
+-            b.append("\n           app heap ").append(am.getMemoryClass()).append(" MB (large ").append(am.getLargeMemoryClass()).append(" MB)");
++            b.append("\nRAM        ").append(Ui.mb(mi.totalMem)).append(" 总计 · ").append(Ui.mb(mi.availMem)).append(" 可用")
++                    .append(mi.lowMemory ? " · 内存偏低" : "");
++            b.append("\n           应用堆 ").append(am.getMemoryClass()).append(" MB（大堆 ").append(am.getLargeMemoryClass()).append(" MB）");
+             b.append(" · GLES ").append(am.getDeviceConfigurationInfo().getGlEsVersion());
+         }
+         StatFs st = new StatFs(Environment.getDataDirectory().getPath());
+-        b.append("\n/data      ").append(Ui.mb(st.getTotalBytes())).append(" total · ").append(Ui.mb(st.getAvailableBytes())).append(" free");
++        b.append("\n/data      ").append(Ui.mb(st.getTotalBytes())).append(" 总计 · ").append(Ui.mb(st.getAvailableBytes())).append(" 可用");
+         DisplayMetrics dm = act.getResources().getDisplayMetrics();
+         Display d = act.getDisplay();
+         android.graphics.Rect wb = act.getWindowManager().getMaximumWindowMetrics().getBounds();
+-        b.append(Ui.f("\nscreen     %d×%d px · %d dpi · %.0f×%.0f dp", wb.width(), wb.height(), dm.densityDpi,
++        b.append(Ui.f("\n屏幕       %d×%d px · %d dpi · %.0f×%.0f dp", wb.width(), wb.height(), dm.densityDpi,
+                 wb.width() / dm.density, wb.height() / dm.density));
+         if (d != null) b.append(Ui.f(" · %.1f Hz", d.getRefreshRate()));
+         Configuration c = act.getResources().getConfiguration();
+-        b.append(Ui.f(" · font %.2f", c.fontScale));
+-        b.append("\ninput      keyboard ").append(c.keyboard == Configuration.KEYBOARD_QWERTY ? "qwerty" : String.valueOf(c.keyboard))
+-                .append(c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO ? " (open)" : " (hidden)")
+-                .append(" · nav ").append(nav(c.navigation))
+-                .append(" · touch ").append(c.touchscreen == Configuration.TOUCHSCREEN_FINGER ? "finger" : String.valueOf(c.touchscreen));
+-        b.append("\ninput devices");
++        b.append(Ui.f(" · 字体 %.2f", c.fontScale));
++        b.append("\n输入       键盘 ").append(c.keyboard == Configuration.KEYBOARD_QWERTY ? "qwerty" : String.valueOf(c.keyboard))
++                .append(c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO ? "（展开）" : "（收起）")
++                .append(" · 导航 ").append(nav(c.navigation))
++                .append(" · 触摸 ").append(c.touchscreen == Configuration.TOUCHSCREEN_FINGER ? "手指" : String.valueOf(c.touchscreen));
++        b.append("\n输入设备");
+         for (int id : InputDevice.getDeviceIds()) {
+             InputDevice dev = InputDevice.getDevice(id);
+             if (dev == null || dev.isVirtual()) continue;
+             b.append("\n  ").append(dev.getName()).append(" · ").append(sources(dev));
+         }
+-        b.append("\nuptime     ").append(uptime(SystemClock.elapsedRealtime()));
++        b.append("\n运行时间    ").append(uptime(SystemClock.elapsedRealtime()));
+         return b.toString();
+     }
+ 
+@@ -222,21 +222,21 @@ final class SystemScreen extends Screen {
+         StringBuilder b = new StringBuilder();
+         int s = d.getSources();
+         if ((s & InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) {
+-            b.append(d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC ? "keyboard " : "keys ");
++            b.append(d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC ? "键盘 " : "按键 ");
+         }
+-        if ((s & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) b.append("dpad ");
+-        if ((s & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) b.append("touchscreen ");
+-        if ((s & InputDevice.SOURCE_TRACKBALL) == InputDevice.SOURCE_TRACKBALL) b.append("trackball ");
+-        if ((s & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) b.append("mouse ");
++        if ((s & InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD) b.append("方向键 ");
++        if ((s & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) b.append("触摸屏 ");
++        if ((s & InputDevice.SOURCE_TRACKBALL) == InputDevice.SOURCE_TRACKBALL) b.append("轨迹球 ");
++        if ((s & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) b.append("鼠标 ");
+         return b.length() == 0 ? Ui.f("0x%x", s) : b.toString().trim();
+     }
+ 
+     private static String nav(int n) {
+         switch (n) {
+-            case Configuration.NAVIGATION_NONAV: return "none";
+-            case Configuration.NAVIGATION_DPAD: return "dpad";
+-            case Configuration.NAVIGATION_TRACKBALL: return "trackball";
+-            case Configuration.NAVIGATION_WHEEL: return "wheel";
++            case Configuration.NAVIGATION_NONAV: return "无";
++            case Configuration.NAVIGATION_DPAD: return "方向键";
++            case Configuration.NAVIGATION_TRACKBALL: return "轨迹球";
++            case Configuration.NAVIGATION_WHEEL: return "滚轮";
+             default: return "?";
+         }
+     }
+@@ -252,36 +252,36 @@ final class SystemScreen extends Screen {
+ 
+     private static String uptime(long ms) {
+         long s = ms / 1000;
+-        return Ui.f("%d h %02d min %02d s", s / 3600, (s / 60) % 60, s % 60);
++        return Ui.f("%d 小时 %02d 分 %02d 秒", s / 3600, (s / 60) % 60, s % 60);
+     }
+ 
+     private static String btState(int s) {
+         switch (s) {
+-            case BluetoothAdapter.STATE_ON: return "ON";
+-            case BluetoothAdapter.STATE_OFF: return "off";
+-            case BluetoothAdapter.STATE_TURNING_ON: return "turning on";
+-            case BluetoothAdapter.STATE_TURNING_OFF: return "turning off";
+-            default: return "state " + s;
++            case BluetoothAdapter.STATE_ON: return "开";
++            case BluetoothAdapter.STATE_OFF: return "关";
++            case BluetoothAdapter.STATE_TURNING_ON: return "正在开启";
++            case BluetoothAdapter.STATE_TURNING_OFF: return "正在关闭";
++            default: return "状态 " + s;
+         }
+     }
+ 
+     private static String wifiState(int s) {
+         switch (s) {
+-            case WifiManager.WIFI_STATE_ENABLED: return "ON";
+-            case WifiManager.WIFI_STATE_DISABLED: return "off";
+-            case WifiManager.WIFI_STATE_ENABLING: return "turning on";
+-            case WifiManager.WIFI_STATE_DISABLING: return "turning off";
+-            default: return "unknown";
++            case WifiManager.WIFI_STATE_ENABLED: return "开";
++            case WifiManager.WIFI_STATE_DISABLED: return "关";
++            case WifiManager.WIFI_STATE_ENABLING: return "正在开启";
++            case WifiManager.WIFI_STATE_DISABLING: return "正在关闭";
++            default: return "未知";
+         }
+     }
+ 
+     private static String standard(int s) {
+         switch (s) {
+-            case 1: return "legacy a/b/g";  // ScanResult.WIFI_STANDARD_LEGACY
++            case 1: return "旧版 a/b/g";  // ScanResult.WIFI_STANDARD_LEGACY
+             case 4: return "802.11n";       // WIFI_STANDARD_11N
+             case 5: return "802.11ac";      // WIFI_STANDARD_11AC
+             case 6: return "802.11ax";      // WIFI_STANDARD_11AX
+-            default: return "standard ?";
++            default: return "标准 ?";
+         }
+     }
+ 
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TouchScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TouchScreen.java
+index d87f6e8..c0abb4e 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TouchScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TouchScreen.java
+@@ -29,7 +29,7 @@ final class TouchScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Touch";
++        return "触摸";
+     }
+ 
+     @Override
+@@ -249,7 +249,7 @@ final class TouchScreen extends Screen {
+             text.setTextAlign(Paint.Align.CENTER);
+             text.setTextSize(Ui.sp(15));
+             text.setColor(Ui.TEXT);
+-            c.drawText("CLEAR", chip.centerX(), chip.centerY() + Ui.sp(5), text);
++            c.drawText("清除", chip.centerX(), chip.centerY() + Ui.sp(5), text);
+             text.setTextAlign(Paint.Align.LEFT);
+             for (int i = 0; i < n; i++) {
+                 int col = COLORS[pid[i] % COLORS.length];
+@@ -273,13 +273,13 @@ final class TouchScreen extends Screen {
+             tmp.set(x0 - Ui.dp(4), y0 - lh, x0 + Ui.dp(330), y0 + lh * (3 + n) - lh * 0.4f);
+             c.drawRect(tmp, fill);
+             text.setColor(Ui.ACCENT);
+-            c.drawText("Touch · C or CLEAR: clear · Back: leave", x0, y0, text);
++            c.drawText("触摸 · C 或「清除」：清除 · 返回：离开", x0, y0, text);
+             text.setColor(Ui.TEXT);
+-            c.drawText(Ui.f("fingers %d (max %d) · edges %d/8", n, maxPointers, edges), x0, y0 + lh, text);
+-            c.drawText(Ui.f("reports %d/s · input→app %s", rate, latency < 0 ? "—" : Ui.f("%d ms (avg %.0f)", latency, latAvg)), x0, y0 + 2 * lh, text);
++            c.drawText(Ui.f("手指 %d（最多 %d）· 边缘 %d/8", n, maxPointers, edges), x0, y0 + lh, text);
++            c.drawText(Ui.f("上报 %d/秒 · 输入→应用 %s", rate, latency < 0 ? "—" : Ui.f("%d ms（平均 %.0f）", latency, latAvg)), x0, y0 + 2 * lh, text);
+             for (int i = 0; i < n; i++) {
+                 text.setColor(COLORS[pid[i] % COLORS.length]);
+-                c.drawText(Ui.f("P%d x %4.0f y %4.0f p %.2f size %.0f", pid[i], px[i], py[i], pp[i], ps[i]), x0, y0 + (3 + i) * lh, text);
++                c.drawText(Ui.f("P%d x %4.0f y %4.0f 压力 %.2f 大小 %.0f", pid[i], px[i], py[i], pp[i], ps[i]), x0, y0 + (3 + i) * lh, text);
+             }
+         }
+     }
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TrackpadScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TrackpadScreen.java
+index 33955aa..435b415 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TrackpadScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/TrackpadScreen.java
+@@ -26,7 +26,7 @@ import java.util.Random;
+  * Counts both, moves a cursor on a grid to hit targets, and checks the axis directions step by step.
+  */
+ final class TrackpadScreen extends Screen {
+-    private static final String[] DIRS = {"UP", "RIGHT", "DOWN", "LEFT"};
++    private static final String[] DIRS = {"上", "右", "下", "左"};
+     private static final String[] ARROW = {"↑", "→", "↓", "←"};
+     private static final int COLS = 9;
+     private static final int ROWS = 5;
+@@ -56,7 +56,7 @@ final class TrackpadScreen extends Screen {
+     private float sumY;
+     private float lastX;
+     private float lastY;
+-    private String keyFrom = "nothing yet";
++    private String keyFrom = "暂无";
+     private int step = -1;
+     private boolean windowOpen;
+     private String verdict;
+@@ -70,12 +70,12 @@ final class TrackpadScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Trackpad";
++        return "触控板";
+     }
+ 
+     @Override
+     String hint() {
+-        return "R: reset · D: direction check";
++        return "R：重置 · D：方向检查";
+     }
+ 
+     @Override
+@@ -90,8 +90,8 @@ final class TrackpadScreen extends Screen {
+         pad.setFocusable(true);
+         col.addView(pad, Ui.fill());
+         LinearLayout r = Ui.row(act);
+-        r.addView(Ui.button(act, "Reset (R)", v -> reset()), Ui.cell());
+-        r.addView(Ui.button(act, "Direction check (D)", v -> startCheck()), Ui.cell());
++        r.addView(Ui.button(act, "重置（R）", v -> reset()), Ui.cell());
++        r.addView(Ui.button(act, "方向检查（D）", v -> startCheck()), Ui.cell());
+         col.addView(r);
+         render();
+         return col;
+@@ -206,9 +206,9 @@ final class TrackpadScreen extends Screen {
+ 
+     private static String from(KeyEvent e) {
+         InputDevice d = e.getDevice();
+-        String n = d != null ? d.getName() : "virtual";
++        String n = d != null ? d.getName() : "虚拟";
+         boolean synth = e.getDeviceId() == KeyCharacterMap.VIRTUAL_KEYBOARD || (e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0;
+-        return n + (synth ? " (made from trackball motion)" : "");
++        return n + (synth ? "（由轨迹球移动生成）" : "");
+     }
+ 
+     private void newTarget() {
+@@ -226,7 +226,7 @@ final class TrackpadScreen extends Screen {
+         lastKey = 0;
+         sumX = sumY = lastX = lastY = 0;
+         recent.clear();
+-        keyFrom = "nothing yet";
++        keyFrom = "暂无";
+         curX = COLS / 2;
+         curY = ROWS / 2;
+         newTarget();
+@@ -261,29 +261,29 @@ final class TrackpadScreen extends Screen {
+     private String judge() {
+         boolean ok = true;
+         for (int i = 0; i < 4; i++) if (got[i] != i) ok = false;
+-        if (ok) return "All four directions match.";
++        if (ok) return "四个方向全部正确。";
+         boolean xInv = got[1] == 3 && got[3] == 1;
+         boolean yInv = got[0] == 2 && got[2] == 0;
+         boolean swapped = (got[0] == 1 || got[0] == 3) && (got[1] == 0 || got[1] == 2);
+-        if (swapped) return "X and Y look swapped: up gave " + DIRS[got[0]] + ", right gave " + DIRS[got[1]] + ".";
+-        if (xInv && yInv) return "Both axes are inverted.";
+-        if (xInv) return "Left and right are inverted.";
+-        if (yInv) return "Up and down are inverted.";
+-        StringBuilder b = new StringBuilder("Mixed:");
++        if (swapped) return "X 和 Y 轴似乎互换了：向上得到 " + DIRS[got[0]] + "，向右得到 " + DIRS[got[1]] + "。";
++        if (xInv && yInv) return "两个轴都反了。";
++        if (xInv) return "左右相反。";
++        if (yInv) return "上下相反。";
++        StringBuilder b = new StringBuilder("结果不一致：");
+         for (int i = 0; i < 4; i++) b.append(' ').append(ARROW[i]).append('=').append(ARROW[got[i]]);
+-        return b.append(". Repeat with one slow swipe per step.").toString();
++        return b.append("。每一步请缓慢滑动一次后重试。").toString();
+     }
+ 
+     private void render() {
+         StringBuilder b = new StringBuilder();
+-        b.append("last ").append(lastDir < 0 ? "—" : DIRS[lastDir]);
+-        if (gap >= 0) b.append(Ui.f(" · gap %d ms", gap));
+-        b.append(Ui.f(" · %d/s (peak %d/s)", rate, peak));
+-        b.append(Ui.f("\n↑ %d  → %d  ↓ %d  ← %d  · press %d", count[0], count[1], count[2], count[3], presses));
+-        if (held > 0) b.append(Ui.f(" (held, repeat %d)", held));
+-        b.append(Ui.f("\nraw %d ev · Σx %+.1f Σy %+.1f · last %+.2f %+.2f", rawEvents, sumX, sumY, lastX, lastY));
+-        b.append("\nkeys from ").append(keyFrom);
+-        b.append(Ui.f("\ntarget: %d hit, %d miss · move onto green, press", hits, misses));
++        b.append("最近 ").append(lastDir < 0 ? "—" : DIRS[lastDir]);
++        if (gap >= 0) b.append(Ui.f(" · 间隔 %d ms", gap));
++        b.append(Ui.f(" · %d/秒（峰值 %d/秒）", rate, peak));
++        b.append(Ui.f("\n↑ %d  → %d  ↓ %d  ← %d  · 按压 %d", count[0], count[1], count[2], count[3], presses));
++        if (held > 0) b.append(Ui.f("（按住，重复 %d）", held));
++        b.append(Ui.f("\n原始 %d 事件 · Σx %+.1f Σy %+.1f · 最近 %+.2f %+.2f", rawEvents, sumX, sumY, lastX, lastY));
++        b.append("\n按键来源：").append(keyFrom);
++        b.append(Ui.f("\n目标：%d 命中，%d 未中 · 移到绿色格上并按压", hits, misses));
+         info.setText(b);
+         pad.invalidate();
+     }
+@@ -330,16 +330,16 @@ final class TrackpadScreen extends Screen {
+                 c.drawRect(0, h * 0.2f, w, h * 0.8f, p);
+                 p.setColor(Ui.TEXT);
+                 p.setTextSize(Ui.sp(30));
+-                c.drawText("Slide " + DIRS[step] + " " + ARROW[step], w / 2, h * 0.47f, p);
++                c.drawText("向" + DIRS[step] + "滑动 " + ARROW[step], w / 2, h * 0.47f, p);
+                 p.setTextSize(Ui.sp(14));
+                 p.setColor(Ui.DIM);
+-                c.drawText(Ui.f("step %d/4 · one clean swipe, then wait", step + 1), w / 2, h * 0.62f, p);
+-                c.drawText("UP = toward the screen", w / 2, h * 0.72f, p);
++                c.drawText(Ui.f("第 %d/4 步 · 干净滑动一次，然后等待", step + 1), w / 2, h * 0.62f, p);
++                c.drawText("向上 = 朝屏幕顶部", w / 2, h * 0.72f, p);
+             } else if (verdict != null) {
+                 p.setColor(0xD0000000);
+                 c.drawRect(0, h - Ui.sp(34), w, h, p);
+                 p.setTextSize(Ui.sp(15));
+-                p.setColor(verdict.startsWith("All") ? Ui.GOOD : Ui.WARN);
++                p.setColor(verdict.startsWith("四个") ? Ui.GOOD : Ui.WARN);
+                 c.drawText(verdict, w / 2, h - Ui.sp(12), p);
+             }
+             p.setTextAlign(Paint.Align.LEFT);
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Ui.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Ui.java
+index 3479b09..35541f1 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Ui.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/Ui.java
+@@ -158,7 +158,7 @@ final class Ui {
+     }
+ 
+     static String yes(boolean b) {
+-        return b ? "yes" : "no";
++        return b ? "是" : "否";
+     }
+ 
+     static String mb(long bytes) {
+diff --git a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/VibrationScreen.java b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/VibrationScreen.java
+index 7eda60d..617fb2d 100644
+--- a/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/VibrationScreen.java
++++ b/device/blackberry/classic/hwtest-app/src/org/bb2droid/hwtest/VibrationScreen.java
+@@ -16,8 +16,8 @@ import java.util.Arrays;
+ /** Vibrator: short, long, pattern, four strengths (if the HAL has amplitude control) and two predefined effects. */
+ final class VibrationScreen extends Screen {
+     private static final String[] LABELS = {
+-        "Short 40 ms", "Long 1 s", "Pattern ×3", "Strength 25 %", "Strength 50 %",
+-        "Strength 75 %", "Strength 100 %", "Click effect", "Heavy click", "Stop",
++        "短振 40 ms", "长振 1 s", "节奏 ×3", "强度 25 %", "强度 50 %",
++        "强度 75 %", "强度 100 %", "点击效果", "重击", "停止",
+     };
+ 
+     private final Vibrator vib;
+@@ -35,12 +35,12 @@ final class VibrationScreen extends Screen {
+ 
+     @Override
+     String title() {
+-        return "Vibration";
++        return "振动";
+     }
+ 
+     @Override
+     String hint() {
+-        return "Alt+1…9, 0: stop · Back: home";
++        return "Alt+1…9、0：停止 · 返回：桌面";
+     }
+ 
+     @Override
+@@ -60,7 +60,7 @@ final class VibrationScreen extends Screen {
+             }
+             col.addView(row);
+         }
+-        status = Ui.text(act, "Pick a pattern.", 15, Ui.ACCENT);
++        status = Ui.text(act, "请选择一个振动模式。", 15, Ui.ACCENT);
+         status.setPadding(0, Ui.dp(6), 0, 0);
+         col.addView(status);
+         ScrollView sv = new ScrollView(act);
+@@ -75,7 +75,7 @@ final class VibrationScreen extends Screen {
+ 
+     /** VibratorManager.getVibratorIds() on Android 12 and later, through reflection: Android 11 has no VibratorManager. */
+     private String vibratorIds() {
+-        if (android.os.Build.VERSION.SDK_INT < 31) return "(Android 12 and later)";
++        if (android.os.Build.VERSION.SDK_INT < 31) return "（Android 12 及以上）";
+         try {
+             Object vm = ctx.getSystemService(Class.forName("android.os.VibratorManager"));
+             return Arrays.toString((int[]) vm.getClass().getMethod("getVibratorIds").invoke(vm));
+@@ -85,22 +85,22 @@ final class VibrationScreen extends Screen {
+     }
+ 
+     private String describe() {
+-        if (vib == null || !vib.hasVibrator()) return "No vibrator: hasVibrator() is false. Check the vibrator HAL.";
++        if (vib == null || !vib.hasVibrator()) return "无振动器：hasVibrator() 为 false。请检查振动器 HAL。";
+         StringBuilder b = new StringBuilder();
+-        b.append("vibrator yes · amplitude control ").append(Ui.yes(vib.hasAmplitudeControl()));
+-        b.append("\nvibrator ids ").append(vibratorIds());
++        b.append("振动器：是 · 振幅控制：").append(Ui.yes(vib.hasAmplitudeControl()));
++        b.append("\n振动器 ID：").append(vibratorIds());
+         int[] fx = vib.areEffectsSupported(VibrationEffect.EFFECT_CLICK, VibrationEffect.EFFECT_HEAVY_CLICK,
+                 VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_DOUBLE_CLICK);
+-        b.append("\neffects: click ").append(sup(fx[0])).append(", heavy ").append(sup(fx[1]))
+-                .append(", tick ").append(sup(fx[2])).append(", double ").append(sup(fx[3]));
++        b.append("\n效果：点击 ").append(sup(fx[0])).append("，重击 ").append(sup(fx[1]))
++                .append("，轻触 ").append(sup(fx[2])).append("，双击 ").append(sup(fx[3]));
+         boolean[] pr = vib.arePrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK, VibrationEffect.Composition.PRIMITIVE_TICK);
+-        b.append("\nprimitives: click ").append(Ui.yes(pr[0])).append(", tick ").append(Ui.yes(pr[1]));
+-        if (!vib.hasAmplitudeControl()) b.append("\nWithout amplitude control every strength plays at full strength.");
++        b.append("\n原语：点击 ").append(Ui.yes(pr[0])).append("，轻触 ").append(Ui.yes(pr[1]));
++        if (!vib.hasAmplitudeControl()) b.append("\n无振幅控制时，所有强度都会以最大强度振动。");
+         return b.toString();
+     }
+ 
+     private static String sup(int s) {
+-        return s == Vibrator.VIBRATION_EFFECT_SUPPORT_YES ? "yes" : s == Vibrator.VIBRATION_EFFECT_SUPPORT_NO ? "no" : "unknown";
++        return s == Vibrator.VIBRATION_EFFECT_SUPPORT_YES ? "是" : s == Vibrator.VIBRATION_EFFECT_SUPPORT_NO ? "否" : "未知";
+     }
+ 
+     @Override
+@@ -113,12 +113,12 @@ final class VibrationScreen extends Screen {
+ 
+     private void run(int i) {
+         if (vib == null) {
+-            status.setText("No vibrator.");
++            status.setText("无振动器。");
+             return;
+         }
+         if (i == 9) {
+             vib.cancel();
+-            status.setText("Stopped.");
++            status.setText("已停止。");
+             return;
+         }
+         VibrationEffect fx;
+@@ -143,14 +143,14 @@ final class VibrationScreen extends Screen {
+                 int pct = 25 * (i - 2);
+                 int amp = Math.max(1, Math.round(255 * pct / 100f));
+                 fx = VibrationEffect.createOneShot(600, amp);
+-                extra = Ui.f(", amplitude %d/255", amp) + (vib.hasAmplitudeControl() ? "" : " (no amplitude control: full strength)");
++                extra = Ui.f("，振幅 %d/255", amp) + (vib.hasAmplitudeControl() ? "" : "（无振幅控制：最大强度）");
+             }
+         }
+         try {
+             vib.vibrate(fx);
+             status.setText(LABELS[i] + extra + " · " + Ui.clock(System.currentTimeMillis()));
+         } catch (RuntimeException ex) {
+-            status.setText("vibrate() failed: " + ex.getMessage());
++            status.setText("vibrate() 失败：" + ex.getMessage());
+         }
+     }
+ 

@@ -1,5 +1,9 @@
 # Android 系统镜像中文化（bb2droid / LineageOS 18.1）
 
+> 说明：本文件记录的是通过 APK 资源注入/重签名实现的旧版中文化方案。
+> 当前 dev 电话（telephony）镜像的源码构建版汉化、补丁与 WiFi/移动数据修复说明见
+> [`../zh-source/README.md`](../zh-source/README.md) 与 [`../zh-source/fixes.md`](../zh-source/fixes.md)。
+
 基于当前手机上的 `wifi-fix` 版本（已含 SystemUI 修复、Wi-Fi 修复），
 只给系统镜像里**原本没有任何简体中文资源的应用**补上 `zh-rCN`：
 应用名标签，以及默认启动器 Mora 10 Launcher 的全部界面文字。

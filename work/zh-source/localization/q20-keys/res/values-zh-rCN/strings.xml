@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright The bb2droid Authors -->
+<resources>
+    <string name="app_name">Q20 按键设置</string>
+    <string name="default_suffix">%1$s（默认）</string>
+    <string name="pick_app">选择应用</string>
+    <string name="set_failed">无法保存设置</string>
+    <string name="ringer_normal">铃声：响铃</string>
+    <string name="ringer_vibrate">铃声：振动</string>
+    <string name="ringer_silent">铃声：静音</string>
+    <!-- same order as MainActivity.KEYS -->
+    <string-array name="key_names">
+        <item>通话键</item>
+        <item>BlackBerry（菜单）键</item>
+        <item>结束键</item>
+        <item>返回键</item>
+        <item>触控板点击</item>
+        <item>侧边中间键</item>
+    </string-array>
+    <!-- same order as MainActivity.ACTIONS, then "open an app", then "default" -->
+    <string-array name="action_names">
+        <item>拨号器（没有时打开联系人）</item>
+        <item>关闭应用并返回桌面</item>
+        <item>最近使用的应用</item>
+        <item>主屏幕</item>
+        <item>返回</item>
+        <item>菜单</item>
+        <item>选择（点击）</item>
+        <item>通知</item>
+        <item>语音助手</item>
+        <item>通话键</item>
+        <item>联系人</item>
+        <item>搜索</item>
+        <item>铃声：响铃 / 振动 / 静音</item>
+        <item>媒体静音</item>
+        <item>播放 / 暂停</item>
+        <item>无操作</item>
+        <item>打开应用…</item>
+        <item>恢复默认</item>
+    </string-array>
+</resources>
