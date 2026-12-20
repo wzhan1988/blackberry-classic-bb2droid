@@ -342,3 +342,56 @@ BB2DROID_NDK_BIN=/private/tmp/android-ndk-r23c/toolchains/llvm/prebuilt/darwin-x
   socket 命令接到 Android 电话框架（自管理 ConnectionService 的应用，或 vendor 里用
   init 起 `imsd`），再做 IMS 短信（SIP MESSAGE）。
 
+## 14. 开机自启 IMS 把 SIM 读成 CARD_IO_ERROR（没信号、没数据）
+
+### 现象
+
+vendor 里加了 `q20-imsd`（init 起 `q20-imsd.sh` → `qmi-query-ims` + `imsd`）后，
+开机 Android 起来**完全没有信号**：
+
+- `dumpsys telephony.registry`：`mVoiceRegState=1(OUT_OF_SERVICE)`、`mChannelNumber=-1`；
+- `gsm.sim.state` 先 `CARD_IO_ERROR`，随后 `ABSENT`；
+- 移动数据也没有（`rmnet0` 无地址），`qmi-query-ims` 报 `call_end_reason=3 generic_no_service`。
+
+手动 `stop q20-imsd` + `kill` 掉 `qmi-query-ims`/`imsd`，再 `stop/start ril-daemon`，
+`gsm.sim.state` 立刻回到 `LOADED`，LTE 与数据恢复。
+
+### 根因
+
+RIL 先拥有 modem 和 SIM。`qmi-query-ims` 打开 `/dev/smdcntl1`、`imsd` 打开
+`/dev/smdcntl2`（UIM，AKA 用）的时机如果早于 RIL 读完卡，RIL 的 UIM 读取就会失败，
+卡变 `CARD_IO_ERROR` → `ABSENT`，整机进入无服务状态。脚本原来在
+`sys.boot_completed=1` 后立刻启动，正好踩在这个窗口里。
+
+### 修复
+
+`/vendor/bin/q20-imsd.sh` 改为按顺序等待，全部满足才启动 IMS：
+
+1. `sys.boot_completed=1`；
+2. `gsm.sim.state=LOADED`（RIL 已读完卡）；
+3. `rmnet0` 拿到 IPv4 地址（PS 已附着，IMS 下行也从这块网卡进来）；
+4. 之后才起 `qmi-query-ims` 与 `imsd`；循环里如果 `gsm.sim.state` 不是 `LOADED` 就
+   只等待、不拉起任何进程。
+
+脚本同时修了一个 shell 陷阱：`wait_for [ "$(getprop ...)" = "1" ]` 里的 `$(...)` 只在
+调用时求值一次，条件永远不成立，脚本会一直“waiting for the boot”。改为显式 `while`
+循环；`wait_for sim_ready` / `wait_for has_data` 传函数名则在每轮重新求值，是正确的。
+
+### 验证（冷启动，不是手动拉起）
+
+BB10 → `boot-chooser.sh go` 冷启动后，不做任何人工干预：
+
+- `gsm.sim.state=LOADED`，`rmnet0` 有 `10.20.x.x` 地址，`gsm.operator` 为 `46011`；
+- `imsd.log` 里脚本先打印 `waiting for the boot` → `waiting for the SIM` →
+  `waiting for the data call` → `starting: sim=LOADED ... data=up`；
+- `IMSD registration state=registered reason=none`，App `org.q20.volte` 自动连上 socket。
+
+### 另外两条可用通道（USB 网卡再掉线时不必拔插）
+
+- **BB10 的 WiFi SSH**：BB10 连上 WiFi 后 `./scripts/rootssh` 指向它在 WiFi 上的地址
+  （例如 `192.168.5.89`）即可，读写 `vendor.img`、`boot-chooser.sh go` 都正常；
+- **Android 无线调试**：设置里打开「无线调试」，Mac 上 `adb pair` + `adb connect`，
+  `adb root` 可拿到 `uid=0`，能直接看 `dumpsys`、改 `/data`、重启服务。
+
+两者都不依赖那个容易 inactive 的 USB 网卡（见第 12 节）。
+

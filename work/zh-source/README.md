@@ -40,12 +40,19 @@ work/zh-source/
 
 ### 1. Mora 10 Launcher
 
-- 位置：`packages/apps/Mora10Launcher`
-- 修改 `tools/strings.py`：保留原英文/意大利文表，新增简体中文表 `ZH`（192 条，
+- 位置：`packages/apps/Mora10Launcher`（上游 `giannoccarol/mora-10-launcher`）
+- 基准版本：**0.7.5**（上游 `6a7c7f7`，versionCode 70500）
+- 修改 `tools/strings.py`：保留原英文/意大利文表，新增简体中文表 `ZH`（608 条，
   `tools/strings.py` 现在同时生成 `values-zh-rCN/strings.xml`）。
 - 新增 `app/src/main/res/values-zh-rCN/strings.xml`。
-- 覆盖桌面/活动窗口提示、信息中心、搜索、设置、快捷方式、壁纸等全部界面字符串。
+- 覆盖桌面/小部件/活动窗口提示、信息中心（含标记、稍后、静音、合并、诊断）、搜索与
+  交给应用、设置、快捷方式、壁纸等全部界面字符串。
 - 完整修改文件见 `localization/mora10/`，补丁见 `patches/0002-mora10-zh-rCN.patch`。
+- 单独构建（无 Lineage 树时）：在启动器源码根目录执行
+  `./gradlew :app:assembleRelease`（需临时移走 `app/src/release/AndroidManifest.xml`，
+  以免 Play 版清单移除 priv-app 权限），再用平台测试密钥
+  `work/systemui-fix/keys/platform.{pk8,x509.pem}` 对产物 `zipalign` + `apksigner`；
+  已构建并安装的产物为 `work/zh-apps/localized-apks/Mora10Launcher-0.7.5-zh.apk`。
 
 ### 2. Q20 keys（Q20 按键设置）
 
