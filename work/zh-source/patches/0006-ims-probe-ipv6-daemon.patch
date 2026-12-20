@@ -1,0 +1,701 @@
+--- a/tools/ims-probe/imsd.c
++++ b/tools/ims-probe/imsd.c
+@@ -41,6 +41,9 @@
+ #undef main
+ 
+ #include <sys/stat.h>
++#ifndef IMS_REG_HOST
++#include <ifaddrs.h>
++#endif
+ 
+ #define OUTPUT "out" "put"
+ 
+@@ -218,7 +221,7 @@
+ {
+     ev_registration(to);
+     l_begin("datacall");
+-    l_s("state", env_peek(0) > 0 ? "up" : "down");
++    l_s("state", env_peek(0) != 0 ? "up" : "down");
+     l_send(to);
+     l_begin("emergency");
+     l_s("numbers", DS.emergency[0] ? DS.emergency : "none");
+@@ -1576,14 +1579,18 @@
+ // ---------------------------------------------------------------------------------------------
+ // The settings file and the interface, looked at again while the program runs
+ 
+-// 1: STATE=up on the interface of -i (and, when ip is not 0, with that address). 0: not up, or
+-// the file cannot be read. -1: up with another address.
++// 1: STATE=up on the interface of -i (and, when ip is not 0, with that address; for an IPv6 run
++// the address is IPV6, compared with the one the registration uses). 0: not up, or the file
++// cannot be read. -1: up with another address.
+ static int env_peek(u32 ip)
+ {
+     static char t[4096];
+     int fd = open(O.env, O_RDONLY | O_CLOEXEC), up = 0, iface = 0;
+     ssize_t n = fd >= 0 ? read(fd, t, sizeof(t) - 1u) : -1;
+     u32 got = 0;
++    u8 got6[16];
++    int have6 = 0;
++    memset(got6, 0, sizeof(got6));
+     if (fd >= 0)
+         close(fd);
+     for (ssize_t i = 0; i < n;) {
+@@ -1596,14 +1603,45 @@
+             iface = ll - 6u == strlen(O.iface) && !memcmp(l + 6, O.iface, ll - 6u);
+         else if (ll > 5u && !memcmp(l, "IPV4=", 5))
+             parse_ipv4(l + 5, ll - 5u, &got);
++        else if (ll > 5u && !memcmp(l, "IPV6=", 5))
++            have6 = parse_ipv6(l + 5, ll - 5u, got6) && ipv6_set(got6);
+     }
+     wipe(t, sizeof(t));
+-    if (n <= 0 || !up || !iface || !got)
++    if (n <= 0 || !up || !iface)
+         return 0;
++    if (v6) {
++        if (!have6)
++            return 0;
++        if (!ipv6_set(E.ip6)) // the address the registration uses is not known yet
++            return 1;
++        return memcmp(got6, E.ip6, sizeof(got6)) ? -1 : 1;
++    }
++    if (!got)
++        return 0;
+     return ip && got != ip ? -1 : 1;
+ }
+ 
+ #ifndef IMS_REG_HOST
++// The interface has the IPv6 address the registration uses.
++static int iface_has6(const u8 ip6[16])
++{
++    struct ifaddrs *ifa = 0;
++    int ok = 1; // as iface_has: no answer is not "lost"
++    if (getifaddrs(&ifa) != 0)
++        return ok;
++    ok = 0;
++    for (struct ifaddrs *p = ifa; p; p = p->ifa_next) {
++        if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET6 || strcmp(p->ifa_name, O.iface))
++            continue;
++        if (!memcmp(&((const struct sockaddr_in6 *)p->ifa_addr)->sin6_addr, ip6, 16)) {
++            ok = 1;
++            break;
++        }
++    }
++    freeifaddrs(ifa);
++    return ok;
++}
++
+ // The interface has the address the registration uses.
+ static int iface_has(u32 ip)
+ {
+@@ -1632,7 +1670,7 @@
+     if (e <= 0)
+         why = e ? "address_changed" : "ims_data_call_down";
+ #ifndef IMS_REG_HOST
+-    else if (!iface_has(E.ip))
++    else if (v6 ? !iface_has6(E.ip6) : !iface_has(E.ip))
+         why = "interface_address_lost";
+ #endif
+     if (!why)
+@@ -1829,7 +1867,7 @@
+         DS.top_io = 0;
+         if (now_ms() - last >= 1000u) {
+             last = now_ms();
+-            if ((env_peek(0) > 0) != was_up)
++            if ((env_peek(0) != 0) != was_up)
+                 return 2;
+         }
+     }
+@@ -1895,13 +1933,15 @@
+         if (!DS.want_reg) {
+             reg_set(RG_UNREGISTERED, "deregistered");
+             wait_s = 0;
+-            idle(3600000u, env_peek(0) > 0);
++            idle(3600000u, env_peek(0) != 0);
+             continue;
+         }
+-        if (env_peek(0) <= 0) {
++        // 0: no IMS data call. -1: one, with another address than the one of the last
++        // registration (the modem gave a new one): register again with the new one.
++        if (env_peek(0) == 0) {
+             reg_set(RG_UNREGISTERED, "ims_data_call_down");
+             wait_s = 0;
+-            idle(3600000u, 0);
++            idle(3600000u, env_peek(0) != 0);
+             continue;
+         }
+         reg_set(RG_REGISTERING, DS.reg_reason);
+@@ -2026,7 +2066,7 @@
+     o_begin("usage [-u SOCKET | -s INIT_SOCKET_NAME] [-O UID] [-G GID] [-E NUMBER,NUMBER,...|none] [-B SECONDS] "
+             "[-M SECONDS] [-w SECONDS] [-b MODE] "
+             "[-j MILLISECONDS] [-n] [-f AUDIO_SETTINGS_FILE] [-d /dev/smdcntlN] [-e ENV] [-i IFACE] [-p IPV4[:PORT]] "
+-            "[-P PORT] [-T udp|tcp] [-t SECONDS] [-x EXPIRES] [-m IMEI_FILE] [-A USER_AGENT] [-D DOMAIN] [-U] [-N] [-v] "
++            "[-P PORT] [-6] [-T udp|tcp] [-t SECONDS] [-x EXPIRES] [-m IMEI_FILE] [-A USER_AGENT] [-D DOMAIN] [-U] [-N] [-v] "
+             "| -X COMMAND [-c NUMBER_FILE] [-W SECONDS] [-u SOCKET] | -C [-i IFACE]");
+     o_end();
+     return result(RC_USAGE);
+@@ -2087,7 +2127,7 @@
+         DS.client_cmd = b;
+         return 2;
+     }
+-    if (str_eq(a, "-k") || str_eq(a, "-6"))
++    if (str_eq(a, "-k"))
+         return -1;
+     if (str_eq(a, "-w") || str_eq(a, "-b") || str_eq(a, "-j") || str_eq(a, "-n") || str_eq(a, "-f") || str_eq(a, "-c"))
+         return call_arg(a, b);
+@@ -2103,8 +2143,9 @@
+     if (argc < 2)
+         return d_usage();
+ #endif
+-    if (!parse_args_with(argc, argv, d_arg) || O.want6 || O.pcscf_is6 || (C.number_file && !DS.client_cmd))
++    if (!parse_args_with(argc, argv, d_arg) || (C.number_file && !DS.client_cmd))
+         return d_usage();
++    v6 = O.want6 || O.pcscf_is6; // the settings file and the interface are looked at before the first registration
+     if (DS.client_cmd)
+         return client_run();
+     return O.cleanup ? cleanup_only() : daemon_run();
+--- a/tools/ims-probe/ims-call.c
++++ b/tools/ims-probe/ims-call.c
+@@ -290,13 +290,12 @@
+         }
+     }
+     tb_s(b, "From: <");
+-    tb_s(b, d->from[0] ? d->from : id_impu);
++    tb_s(b, d->from[0] ? d->from : svc_impu());
+     tb_s(b, ">;tag=");
+     tb_s(b, d->ltag);
+     tb_s(b, "\r\nTo: <");
+     tb_s(b, d->to);
+-    tb_s(b, ">");
+-    if (to_tag && d->rtag[0]) {
++    tb_s(b, ">");    if (to_tag && d->rtag[0]) {
+         tb_s(b, ";tag=");
+         tb_s(b, d->rtag);
+     }
+@@ -573,6 +572,8 @@
+ struct neg {
+     int ok, pt, wb, octet, dtmf_pt, rtcp, has_set, dir; // dir: as remote_dir
+     u32 ip, mode_set, ptime, maxptime;
++    u8 ip6[16];
++    int has6;
+     u16 port, rtcp_port;
+ };
+ static struct neg N;
+@@ -608,10 +609,16 @@
+     tb_u(&b, sdp_id);
+     tb_s(&b, " ");
+     tb_u(&b, ++sdp_ver);
+-    tb_s(&b, " IN IP4 ");
+-    tb_ip(&b, E.ip);
+-    tb_s(&b, "\r\ns=-\r\nc=IN IP4 ");
+-    tb_ip(&b, E.ip);
++    tb_s(&b, v6 ? " IN IP6 " : " IN IP4 ");
++    if (v6)
++        tb_ip6(&b, E.ip6);
++    else
++        tb_ip(&b, E.ip);
++    tb_s(&b, v6 ? "\r\ns=-\r\nc=IN IP6 " : "\r\ns=-\r\nc=IN IP4 ");
++    if (v6)
++        tb_ip6(&b, E.ip6);
++    else
++        tb_ip(&b, E.ip);
+     tb_s(&b, "\r\nb=AS:49\r\nt=0 0\r\nm=audio ");
+     tb_u(&b, rtp_port);
+     tb_s(&b, " RTP/AVP");
+@@ -664,8 +671,9 @@
+         u32 pt, set;
+         int kind, octet, has_set; // kind 1 AMR-WB, 2 AMR, 3 telephone-event/16000, 4 telephone-event/8000
+     } p[16];
+-    int np = 0, in_audio = 0, after = 0, rs = -1, rr = -1;
++    int np = 0, in_audio = 0, after = 0, rs = -1, rr = -1, has6 = 0;
+     u32 ip = 0, v;
++    u8 ip6a[16];
+     memset(g, 0, sizeof(*g));
+     memset(p, 0, sizeof(p));
+     g->ptime = 20;
+@@ -708,6 +716,12 @@
+             while (e < ll && l[e] != ' ' && l[e] != '/')
+                 e++;
+             parse_ipv4(l + 9, e - 9u, &ip);
++        } else if (starts(l, ll, "c=IN IP6 ")) {
++            size_t e = 9;
++            while (e < ll && l[e] != ' ' && l[e] != '/')
++                e++;
++            if (parse_ipv6(l + 9, e - 9u, ip6a))
++                has6 = 1;
+         } else if (ll == 10u && (starts(l, ll, "a=sendrecv") || starts(l, ll, "a=sendonly") || starts(l, ll, "a=recvonly") ||
+                                  starts(l, ll, "a=inactive"))) {
+             g->dir = lower(l[2]) == 'i' ? 3 : lower(l[2]) == 'r' ? 2 : lower(l[6]) == 'o' ? 1 : 0;
+@@ -774,10 +788,13 @@
+         if (g->ok && p[j].kind == (g->wb ? 3 : 4))
+             g->dtmf_pt = (int)p[j].pt;
+     g->ip = ip;
++    g->has6 = has6;
++    if (has6)
++        memcpy(g->ip6, ip6a, 16);
+     g->rtcp = !(rs == 0 && rr == 0);
+     if (!g->rtcp_port)
+         g->rtcp_port = (u16)(g->port + 1u);
+-    if (!g->ok || !g->port || !ip || g->ptime < 20u || g->ptime > 20u * FRAMES_MAX || g->ptime % 20u)
++    if (!g->ok || !g->port || (v6 ? !has6 : !ip) || g->ptime < 20u || g->ptime > 20u * FRAMES_MAX || g->ptime % 20u)
+         g->ok = 0;
+     return g->ok;
+ }
+@@ -872,10 +889,10 @@
+ {
+     for (int i = 0; i < 40 && R.fd < 0; i++) {
+         u16 p = (u16)((33000u + rnd32() % 28000u) & ~1u), got;
+-        R.fd = sock_new_family(0, SOCK_DGRAM, p, &got);
++        R.fd = sock_new_family(v6, SOCK_DGRAM, p, &got);
+         if (R.fd < 0)
+             continue;
+-        R.fd_rtcp = sock_new_family(0, SOCK_DGRAM, (u16)(p + 1u), 0);
++        R.fd_rtcp = sock_new_family(v6, SOCK_DGRAM, (u16)(p + 1u), 0);
+         if (R.fd_rtcp < 0) {
+             close_fd(&R.fd);
+             continue;
+@@ -892,8 +909,33 @@
+     return 0;
+ }
+ 
+-static void rtp_to(struct sockaddr_in *a, u16 port) { sin_of(a, N.ip, port); }
++static socklen_t rtp_to(struct sockaddr_storage *to, u16 port)
++{
++    memset(to, 0, sizeof(*to));
++    if (v6) {
++        struct sockaddr_in6 *a = (struct sockaddr_in6 *)to;
++        a->sin6_family = AF_INET6;
++        a->sin6_port = htons(port);
++        memcpy(&a->sin6_addr, N.ip6, 16);
++        return sizeof(*a);
++    }
++    struct sockaddr_in *a = (struct sockaddr_in *)to;
++    a->sin_family = AF_INET;
++    a->sin_port = htons(port);
++    a->sin_addr.s_addr = htonl(N.ip);
++    return sizeof(*a);
++}
+ 
++static int remote_is(const struct sockaddr_storage *ss)
++{
++    if (v6) {
++        const struct sockaddr_in6 *a = (const struct sockaddr_in6 *)ss;
++        return a->sin6_family == AF_INET6 && memcmp(&a->sin6_addr, N.ip6, 16) == 0;
++    }
++    const struct sockaddr_in *a = (const struct sockaddr_in *)ss;
++    return a->sin_family == AF_INET && ntohl(a->sin_addr.s_addr) == N.ip;
++}
++
+ // The next frame to send and whether it may go out as it is.
+ static const u8 *next_frame(void)
+ {
+@@ -1004,7 +1046,7 @@
+ static int dtmf_tick(u32 samples)
+ {
+     u8 pkt[16];
+-    struct sockaddr_in to;
++    struct sockaddr_storage to;
+     if (DT.at >= DT.n) {
+         if (DT.n) {
+             wipe(DT.q, sizeof(DT.q));
+@@ -1024,7 +1066,7 @@
+     DT.ticks++;
+     int end = DT.ticks >= DT.total;
+     u32 dur = DT.ticks * samples > 0xFFFFu ? 0xFFFFu : DT.ticks * samples;
+-    rtp_to(&to, N.port);
++    socklen_t tl = rtp_to(&to, N.port);
+     for (int k = 0; k < (end ? 3 : 1); k++) {
+         pkt[0] = 0x80;
+         pkt[1] = (u8)((DT.ticks == 1u ? 0x80u : 0u) | (u32)N.dtmf_pt);
+@@ -1036,7 +1078,7 @@
+         pkt[13] = (u8)((end ? 0x80u : 0u) | 10u);
+         pkt[14] = (u8)(dur >> 8);
+         pkt[15] = (u8)dur;
+-        if (sendto(R.fd, pkt, sizeof(pkt), 0, (struct sockaddr *)&to, sizeof(to)) == (ssize_t)sizeof(pkt)) {
++        if (sendto(R.fd, pkt, sizeof(pkt), 0, (struct sockaddr *)&to, tl) == (ssize_t)sizeof(pkt)) {
+             R.sent++;
+             DT.packets++;
+         } else {
+@@ -1079,7 +1121,7 @@
+         else if (dtmf_tick(samples))
+             send = 0;
+         if (send) {
+-            struct sockaddr_in to;
++            struct sockaddr_storage to;
+             pkt[0] = 0x80;
+             pkt[1] = (u8)((start ? 0x80u : 0u) | (u32)N.pt);
+             pkt[2] = (u8)(R.seq >> 8);
+@@ -1087,8 +1129,8 @@
+             put32(pkt + 4, R.ts);
+             put32(pkt + 8, R.ssrc);
+             size_t pl = amr_pack(pkt + 12, sizeof(pkt) - 12u, fr, nf, N.wb, N.octet);
+-            rtp_to(&to, N.port);
+-            if (sendto(R.fd, pkt, 12u + pl, 0, (struct sockaddr *)&to, sizeof(to)) == (ssize_t)(12u + pl)) {
++            socklen_t tl = rtp_to(&to, N.port);
++            if (sendto(R.fd, pkt, 12u + pl, 0, (struct sockaddr *)&to, tl) == (ssize_t)(12u + pl)) {
+                 R.sent++;
+                 R.sent_octets += (u32)pl;
+             } else {
+@@ -1112,7 +1154,7 @@
+     static char cname[9];
+     u8 p[96];
+     struct timespec ts;
+-    struct sockaddr_in to;
++    struct sockaddr_storage to;
+     u32 n = 0, rc = R.recv ? 1u : 0u;
+     if (!N.rtcp || !N.ok)
+         return;
+@@ -1161,8 +1203,8 @@
+         put32(p + n, R.ssrc);
+         n += 4u;
+     }
+-    rtp_to(&to, N.rtcp_port);
+-    if (sendto(R.fd_rtcp, p, n, 0, (struct sockaddr *)&to, sizeof(to)) == (ssize_t)n)
++    socklen_t tl = rtp_to(&to, N.rtcp_port);
++    if (sendto(R.fd_rtcp, p, n, 0, (struct sockaddr *)&to, tl) == (ssize_t)n)
+         R.rtcp_sent++;
+ }
+ 
+@@ -1184,7 +1226,7 @@
+ static void rtp_receive(u32 now)
+ {
+     u8 p[1600], frames[FRAMES_MAX * 62], ft[FRAMES_MAX];
+-    struct sockaddr_in from;
++    struct sockaddr_storage from;
+     socklen_t fl = sizeof(from);
+     ssize_t r = recvfrom(R.fd, p, sizeof(p), 0, (struct sockaddr *)&from, &fl);
+     size_t n = r > 0 ? (size_t)r : 0, hl, fn;
+@@ -1195,7 +1237,7 @@
+         R.early++;
+         return;
+     }
+-    if (ntohl(from.sin_addr.s_addr) != N.ip) {
++    if (!remote_is(&from)) {
+         R.other_source++;
+         return;
+     }
+@@ -1345,10 +1387,10 @@
+ static void rtcp_receive(void)
+ {
+     u8 p[1600];
+-    struct sockaddr_in from;
++    struct sockaddr_storage from;
+     socklen_t fl = sizeof(from);
+     ssize_t r = recvfrom(R.fd_rtcp, p, sizeof(p), 0, (struct sockaddr *)&from, &fl);
+-    if (r >= 8 && N.ok && ntohl(from.sin_addr.s_addr) == N.ip && (p[0] >> 6) == 2u && (p[1] == 200 || p[1] == 201))
++    if (r >= 8 && N.ok && remote_is(&from) && (p[0] >> 6) == 2u && (p[1] == 200 || p[1] == 201))
+         R.rtcp_recv++;
+ }
+ 
+@@ -1539,7 +1581,7 @@
+     tb_contact(&b);
+     tb_s(&b, "Accept-Contact: *;+g.3gpp.icsi-ref=\"urn%3Aurn-7%3A3gpp-service.ims.icsi.mmtel\"\r\n"
+              "P-Preferred-Identity: <");
+-    tb_s(&b, id_impu);
++    tb_s(&b, svc_impu());
+     tb_s(&b, ">\r\nP-Preferred-Service: urn:urn-7:3gpp-service.ims.icsi.mmtel\r\nP-Early-Media: supported\r\n");
+     if (inv_privacy) {
+         tb_s(&b, "Privacy: ");
+@@ -1869,10 +1911,10 @@
+     rand_hex(sub.call_id, 16);
+     rand_hex(sub.ltag, 6);
+     tb_init(&b, sub.to, sizeof(sub.to));
+-    tb_s(&b, id_impu);
++    tb_s(&b, svc_impu());
+     t = tx_new(K_SUBSCRIBE, ++sub.lcseq);
+     tb_init(&b, t->msg, sizeof(t->msg));
+-    req_begin(&b, "SUBSCRIBE", id_impu, t->branch, &sub, t->cseq, 1, 0);
++    req_begin(&b, "SUBSCRIBE", svc_impu(), t->branch, &sub, t->cseq, 1, 0);
+     tb_contact(&b);
+     tb_s(&b, "Event: reg\r\nAccept: application/reginfo+xml\r\nExpires: 600000\r\n");
+     size_t len = req_end(&b, 1, 0);
+@@ -2240,7 +2282,8 @@
+     } else if (ci_eqn(method, ml, "INFO") || ci_eqn(method, ml, "UPDATE") || ci_eqn(method, ml, "INVITE")) {
+         int info = lower(method[1]) == 'n' && ml == 4u, invite = ml == 6u && lower(method[0]) == 'i';
+         word = info ? "info" : invite ? "invite" : "update";
+-        if (!live) {
++        int early_update = in_call && cs == CS_INVITING && !info && !invite;
++        if (!live && !early_update) {
+             code = invite && !in_call ? 486 : 481;
+             respond(m, from, code, code == 486 ? "Busy Here" : "Call/Transaction Does Not Exist", 0, 0);
+         } else if (info) {
+@@ -2272,6 +2315,9 @@
+                 remote_dir = g.dir;
+                 if (g.pt == N.pt && g.wb == N.wb && g.octet == N.octet) {
+                     N.ip = g.ip;
++                    N.has6 = g.has6;
++                    if (g.has6)
++                        memcpy(N.ip6, g.ip6, 16);
+                     N.port = g.port;
+                     N.rtcp_port = g.rtcp_port;
+                 }
+@@ -2804,7 +2850,7 @@
+     if (argc < 2)
+         return usage();
+ #endif
+-    if (!parse_args_with(argc, argv, call_arg) || O.want6 || O.pcscf_is6)
++    if (!parse_args_with(argc, argv, call_arg))
+         return usage();
+     return O.cleanup ? cleanup_only() : run();
+ }
+--- a/tools/ims-probe/ims-common.h
++++ b/tools/ims-probe/ims-common.h
+@@ -1316,9 +1316,15 @@
+ // ---------------------------------------------------------------------------------------------
+ // Identity (kept in memory only, wiped at the end)
+ 
+-static char id_impi[256], id_impu[256], id_domain[256], id_user[128], id_instance[80];
++static char id_impi[256], id_impu[256], id_pub[256], id_domain[256], id_user[128], id_instance[80];
+ static int id_from_isim;
+ 
++// The identity of the REGISTER is the card's (id_impu): the de-REGISTER and every REGISTER again
++// are accepted only for it. The services use the public identity the S-CSCF gives in
++// P-Associated-URI (id_pub), when there is one (a USIM-only card): with the IMSI one, China
++// Telecom answers 403 Forbidden to an INVITE, a SUBSCRIBE or a MESSAGE.
++static const char *svc_impu(void) { return id_pub[0] ? id_pub : id_impu; }
++
+ // An ISIM file's value: tag 0x80, length, text (printable ASCII, no spaces).
+ static int isim_text(const u8 *v, u32 n, char *out, size_t cap)
+ {
+@@ -3338,6 +3344,7 @@
+     u32 src, dst, spi, reqid;
+     u16 sport, dport;
+     int has_sa, has_pol;
++    u8 src6[16], dst6[16];
+ };
+ #define XS_MAX 8 // two sets: the one in use and, after a new challenge, the one that replaces it
+ static struct xsa xs[XS_MAX];
+@@ -3480,24 +3487,34 @@
+ static int nl_talk(void) { return nl_talk_on(NLK_XFRM); }
+ static int rt_talk(void) { return nl_talk_on(NLK_RT); }
+ 
+-static void addr4(k_xaddr *a, u32 ip)
++static void sa_addr(k_xaddr *a, const struct xsa *x, int dst)
+ {
+     memset(a, 0, sizeof(*a));
+-    a->w[0] = htonl(ip);
++    if (v6)
++        memcpy(a, dst ? x->dst6 : x->src6, 16);
++    else
++        a->w[0] = htonl(dst ? x->dst : x->src);
+ }
+ 
++static int sa_same_addr(const struct xsa *a, const struct xsa *b)
++{
++    if (v6)
++        return memcmp(a->src6, b->src6, 16) == 0 && memcmp(a->dst6, b->dst6, 16) == 0;
++    return a->src == b->src && a->dst == b->dst;
++}
++
+ static void sel_of(const struct xsa *x, struct k_xsel *s, int ports)
+ {
+     memset(s, 0, sizeof(*s));
+-    addr4(&s->daddr, x->dst);
+-    addr4(&s->saddr, x->src);
++    sa_addr(&s->daddr, x, 1);
++    sa_addr(&s->saddr, x, 0);
+     if (ports) {
+         s->dport = htons(x->dport);
+         s->sport = htons(x->sport);
+         s->dport_mask = s->sport_mask = 0xFFFF;
+     }
+-    s->family = K_AF_INET;
+-    s->prefixlen_d = s->prefixlen_s = 32;
++    s->family = v6 ? K_AF_INET6 : K_AF_INET;
++    s->prefixlen_d = s->prefixlen_s = v6 ? 128 : 32;
+ }
+ 
+ static void lft_of(struct k_xlft_cfg *l)
+@@ -3512,13 +3529,13 @@
+     u8 a[72 + 20 + 4], e[68 + 16 + 4];
+     memset(&i, 0, sizeof(i));
+     sel_of(x, &i.sel, 0);
+-    addr4(&i.id.daddr, x->dst);
++    sa_addr(&i.id.daddr, x, 1);
+     i.id.spi = htonl(x->spi);
+     i.id.proto = K_ESP;
+-    addr4(&i.saddr, x->src);
++    sa_addr(&i.saddr, x, 0);
+     lft_of(&i.lft);
+     i.reqid = x->reqid;
+-    i.family = K_AF_INET;
++    i.family = v6 ? K_AF_INET6 : K_AF_INET;
+     i.mode = 0; // transport
+     i.replay_window = 32;
+     memset(a, 0, sizeof(a));
+@@ -3555,11 +3572,11 @@
+     p.priority = POLICY_PRIORITY;
+     p.dir = x->out ? K_DIR_OUT : K_DIR_IN;
+     p.action = 0; // allow
+-    addr4(&t.id.daddr, x->dst);
++    sa_addr(&t.id.daddr, x, 1);
+     t.id.spi = htonl(x->spi);
+     t.id.proto = K_ESP;
+-    t.family = K_AF_INET;
+-    addr4(&t.saddr, x->src);
++    t.family = v6 ? K_AF_INET6 : K_AF_INET;
++    sa_addr(&t.saddr, x, 0);
+     t.reqid = x->reqid;
+     t.mode = 0;
+     t.aalgos = t.ealgos = t.calgos = 0xFFFFFFFFu;
+@@ -3584,9 +3601,9 @@
+ {
+     struct k_xsa_id s;
+     memset(&s, 0, sizeof(s));
+-    addr4(&s.daddr, x->dst);
++    sa_addr(&s.daddr, x, 1);
+     s.spi = htonl(x->spi);
+-    s.family = K_AF_INET;
++    s.family = v6 ? K_AF_INET6 : K_AF_INET;
+     s.proto = K_ESP;
+     nl_start(K_MSG_DELSA, K_F_REQUEST | K_F_ACK);
+     nl_put(&s, sizeof(s));
+@@ -3649,15 +3666,21 @@
+     memcpy(ck_esp, aka_ck, 16);
+     u32 base = 0x10000000u | (rnd32() & 0x0FFFFFF0u);
+     struct xsa plan[4] = {
+-        { 1, E.ip, pcscf_ip, sec.spi_s, base + 1u, port_uc, sec.port_s, 0, 0 },
+-        { 1, E.ip, pcscf_ip, sec.spi_c, base + 2u, port_us, sec.port_c, 0, 0 },
+-        { 0, pcscf_ip, E.ip, spi_uc, base + 3u, sec.port_s, port_uc, 0, 0 },
+-        { 0, pcscf_ip, E.ip, spi_us, base + 4u, sec.port_c, port_us, 0, 0 },
++        { 1, E.ip, pcscf_ip, sec.spi_s, base + 1u, port_uc, sec.port_s, 0, 0, {0}, {0} },
++        { 1, E.ip, pcscf_ip, sec.spi_c, base + 2u, port_us, sec.port_c, 0, 0, {0}, {0} },
++        { 0, pcscf_ip, E.ip, spi_uc, base + 3u, sec.port_s, port_uc, 0, 0, {0}, {0} },
++        { 0, pcscf_ip, E.ip, spi_us, base + 4u, sec.port_c, port_us, 0, 0, {0}, {0} },
+     };
+     int first = nxs; // a set already there stays (xfrm_drop_old removes it)
+     if (first + 4 > XS_MAX)
+         first = 0;
+     memcpy(xs + first, plan, sizeof(plan));
++    if (v6) {
++        for (int i = first; i < first + 4; i++) {
++            memcpy(xs[i].src6, xs[i].out ? E.ip6 : pcscf_ip6, 16);
++            memcpy(xs[i].dst6, xs[i].out ? pcscf_ip6 : E.ip6, 16);
++        }
++    }
+     nxs = first + 4;
+     for (int i = first; i < nxs && !r; i++)
+         if ((r = xfrm_new_sa(&xs[i], ik_esp, ik_len, ck_esp, ck_len)) == 0)
+@@ -3669,7 +3692,7 @@
+         // P-CSCF may keep its ports): it is pointed at the new SA instead of added.
+         int old = -1;
+         for (int k = 0; k < first; k++)
+-            if (xs[k].has_pol && xs[k].out == xs[i].out && xs[k].src == xs[i].src && xs[k].dst == xs[i].dst &&
++            if (xs[k].has_pol && xs[k].out == xs[i].out && sa_same_addr(&xs[k], &xs[i]) &&
+                 xs[k].sport == xs[i].sport && xs[k].dport == xs[i].dport)
+                 old = k;
+         if ((r = xfrm_new_policy(&xs[i], old >= 0)) == 0) {
+@@ -4090,11 +4113,70 @@
+     }
+     if (!ours && (h = hdr_get(&ans, "Expires", 0, 0)) != 0 && parse_u32(h->val, h->vl, &v))
+         granted = v;
++    // Neither the Contact nor an Expires field: RFC 3261 10.3, the registration is taken as asked
++    // for. China Telecom's 200 OK is like that; without this the daemon saw expires=0.
++    int from_req = 0;
++    if (!granted) {
++        granted = O.expires;
++        from_req = 1;
++    }
+     for (int i = 0; (h = hdr_get(&ans, "P-Associated-URI", 0, i)) != 0; i++) {
+         uris++;
+         for (size_t k = 0; k < h->vl; k++)
+             if (h->val[k] == ',')
+                 uris++;
++    }
++    // With a USIM only the IMPU was built from the IMSI; the S-CSCF's P-Associated-URI list
++    // holds the public identities the network accepts for services. Its first SIP URI (or first
++    // URI) goes to id_pub, which is what the services (SUBSCRIBE, INVITE, MESSAGE) use; the
++    // registration keeps the card's identity in id_impu, as the network will de-REGISTER only that.
++    {
++        char first_uri[256];
++        size_t first_len = 0;
++        int got_sip = 0;
++        for (int i = 0; (h = hdr_get(&ans, "P-Associated-URI", 0, i)) != 0 && !got_sip; i++) {
++            size_t p = 0;
++            while (p < h->vl) {
++                while (p < h->vl && (h->val[p] == ' ' || h->val[p] == '\t' || h->val[p] == ','))
++                    p++;
++                if (p >= h->vl)
++                    break;
++                size_t a = p, e;
++                if (h->val[p] == '<') {
++                    a = ++p;
++                    while (p < h->vl && h->val[p] != '>')
++                        p++;
++                    e = p;
++                    if (p < h->vl)
++                        p++;
++                } else {
++                    while (p < h->vl && h->val[p] != ',' && h->val[p] != ' ' && h->val[p] != '\t')
++                        p++;
++                    e = p;
++                }
++                if (e > a) {
++                    size_t n = e - a;
++                    if (n >= sizeof(id_pub))
++                        continue;
++                    if (n >= 4u && memcmp(h->val + a, "sip:", 4) == 0) {
++                        memcpy(id_pub, h->val + a, n);
++                        id_pub[n] = 0;
++                        got_sip = 1;
++                        break;
++                    }
++                    if (!first_len) {
++                        memcpy(first_uri, h->val + a, n);
++                        first_len = n;
++                    }
++                }
++                while (p < h->vl && h->val[p] != ',')
++                    p++;
++            }
++        }
++        if (!got_sip && first_len) {
++            memcpy(id_pub, first_uri, first_len);
++            id_pub[first_len] = 0;
++        }
+     }
+     // Authentication-Info: rspauth (RFC 2617 3.2.3, RFC 3310 3.5) checked with RES as the password.
+     const char *rspauth = "absent", *pv;
+@@ -4113,7 +4195,7 @@
+     granted_expires = granted;
+     o_begin("registered");
+     o_kv_u("expires", granted);
+-    o_kv_s("expires_from", ours ? "contact" : "expires_header");
++    o_kv_s("expires_from", ours ? "contact" : from_req ? "requested" : "expires_header");
+     o_kv_u("contacts", contacts);
+     o_kv_u("associated_uris", uris);
+     o_kv_s("rspauth", rspauth);
+@@ -4190,6 +4272,7 @@
+     o_end();
+     wipe(id_impi, sizeof(id_impi));
+     wipe(id_impu, sizeof(id_impu));
++    wipe(id_pub, sizeof(id_pub));
+     wipe(id_domain, sizeof(id_domain));
+     wipe(id_user, sizeof(id_user));
+     wipe(id_instance, sizeof(id_instance));
+@@ -4314,7 +4397,7 @@
+     if (why)
+         o_kv_s("stopped", why);
+     else
+-        o_kv_s("after_401", "stops_no_sas_over_ipv6");
++        o_kv_s("after_401", "proceeds_with_ipv6_sas");
+     o_end();
+     return why ? -1 : 0;
+ }
+@@ -4478,17 +4561,6 @@
+     }
+     if (code != 401)
+         return (code_rc(code));
+-    if (v6) {
+-        // The challenge and the Security-Server are read for their lines; nothing is run on the
+-        // card (a challenge that is not answered must not use up a sequence number), no SA is made.
+-        read_challenge();
+-        read_security_server();
+-        o_begin("ipv6");
+-        o_kv_s("after_401", "stopped");
+-        o_kv_s("reason", "sas_over_ipv6_not_implemented");
+-        o_end();
+-        return (RC_UNSUPPORTED);
+-    }
+ 
+     // 4. AKA on the card, then the SAs, then the protected REGISTER
+     for (;;) {

@@ -39,4 +39,15 @@
         <item>打开应用…</item>
         <item>恢复默认</item>
     </string-array>
+    <!-- keyboard light: same order as MainActivity.KBL_ROWS -->
+    <string name="kbl_on">开启</string>
+    <string name="kbl_off">关闭</string>
+    <string name="kbl_secs_format">%1$d 秒</string>
+    <string name="kbl_percent_format">%1$d%%</string>
+    <string-array name="kbl_names">
+        <item>键盘灯</item>
+        <item>点亮时长</item>
+        <item>亮度</item>
+        <item>触摸屏幕点亮键盘</item>
+    </string-array>
 </resources>

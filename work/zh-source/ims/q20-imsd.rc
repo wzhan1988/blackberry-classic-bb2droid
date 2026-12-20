@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright The bb2droid Authors
+#
+# IMS (VoLTE) on the Classic: q20-imsd.sh starts qmi-query on the IMS profile and imsd, the
+# daemon the Volte app talks to over /data/local/modem/imsd.sock. Root: the QMUX devices, the
+# xfrm states and policies and the routing rule are root's, and so is the su domain the dev
+# helpers of this image already run in.
+#
+# It is a file of its own rather than a block of init.classic.rc (or init.classic.dev.rc): init
+# loads every .rc in this directory, so the image can take it without the rest of the tree.
+#
+# late_start: the modem and the packet data call are not there at boot, q20-imsd.sh waits for
+# them; checking the flavour is in the script's own log, not here.
+
+service q20-imsd /system/bin/sh /vendor/bin/q20-imsd.sh
+    class late_start
+    user root
+    group root inet net_raw net_admin
+    seclabel u:r:su:s0

@@ -27,29 +27,48 @@
 ### 修复
 
 源码侧（`patches/0005-device-tree-wifi-cal-and-data-default.patch`）在
-`device/blackberry/classic/wifi/q20-firmware.txt` 中追加本机变体的 `wifi-cal` 行；
-同步到手机 `/vendor/etc/q20-firmware.txt` 后执行：
+`device/blackberry/classic/wifi/q20-firmware.txt` 中追加本机变体的 `wifi-cal` 行。
+
+**重要（2026-12-20 实测）：不能只在 Android 里改 `/vendor`。**
+eMMC 安装模式下 `/vendor` 是只读的 `dm-1`（`/vendor/etc/fstab.classic` 中 `ro`），
+而且内核的 eMMC 写栅栏只允许写 `userdata` 与 `marker` 的 extent，
+对 `vendor` 的写入会在回盘时被拒绝。`mount -o remount,rw /vendor` 后直接编辑，
+修改只存在于页缓存中，当次启动内读写看似成功（`firmware-import` 也能读到新内容），
+但重启后全部丢失，`/vendor/etc/q20-firmware.txt` 与 `/vendor/build.prop` 恢复原样。
+因此下面这种临时做法只能用于当次启动验证，**不要当作持久化修复**：
 
 ```sh
+# 仅当次启动有效，重启即丢失
 mount -o remount,rw /vendor
-# 追加 wifi-cal 04456394... 1831 行（补丁方式或直接编辑）
-mount -o remount,rw /mnt/vendor/q20-firmware
-# 从 /dev/block/dm-3 的 offset 409600 取 1831 字节到 nvram_net.txt，
-# 或直接重新执行 q20-boot.sh firmware-import
+# 追加 wifi-cal 04456394... 1831 行
 sh /vendor/bin/q20-boot.sh firmware-import
 sh /vendor/bin/q20-boot.sh wifi-mac
-sync
-```
-
-之后启动 WiFi：
-
-```sh
 svc wifi enable
 ```
 
+真正持久的做法是修改 `vendor` 镜像本身，二选一：
+
+1. **源码重编**：应用补丁 0005 后重新构建 `vendor.img`，再用安装器
+   `install --storage emmc` 写入（推荐，后续重建不会丢）。
+2. **离线修改手机上的 `vendor.img`**（本次采用，在当前 dev 电话镜像上直接修）：
+
+   - 从 Android 重启到 BB10：先写一次性标记再重启
+     `sh /vendor/bin/q20-boot.sh marker next-bbos && reboot`；
+   - 在 BB10 通过 root SSH 取出 `/var/bb2droid/emmc/vendor.img`（128 MiB）；
+   - 在 Linux（如 ut24 VM）中 `mount -o loop vendor.img /mnt`，编辑
+     `etc/q20-firmware.txt`（追加本机 `wifi-cal` 行）和 `build.prop`
+     （`ro.vendor.q20.ril.data_default=on`），`sync` 后卸载并 `e2fsck -fn` 检查；
+   - 通过 root SSH 用 **不截断的原地写**写回，保持 extent 不变：
+     `dd of=/var/bb2droid/emmc/vendor.img ibs=65536 obs=1048576 conv=notrunc`
+     （`vendor.img` 由 `emmc-map prepare` 以 in-place 模式创建，不截断覆盖不会移动块）；
+   - 校验：`sha256-file` 与修改后的镜像一致，`emmc-map --offset 2883584 map ...`
+     的输出与 `state/emmc.map` 逐字节相同，`emmc-map --offset 2883584 verify vendor.img`
+     报 `differing=0 differing_whole=0`；
+   - 在 BB10 执行 `sh /var/addons/bb2droid/data/boot-chooser.sh go` 回到 Android。
+
 ### 验证
 
-- `getprop vendor.q20.firmware.wifi_cal` → `ok`
+- 重启后（不是改完当次）`getprop vendor.q20.firmware.wifi_cal` → `ok`
 - `/mnt/vendor/q20-firmware/nvram_net.txt` 存在，`nvram_path` 指向
   `/data/vendor/wifi/q20-nvram_net.txt`
 - `wlan0` 启动并自动连接已保存 WiFi，扫描列表正常，上网正常。
@@ -76,11 +95,16 @@ svc data disable
 svc data enable
 ```
 
-持久化：把 `/vendor/build.prop` 中
-`ro.vendor.q20.ril.data_default=hold` 改为 `on`，并 `sync`；
-源码侧对应 `device/blackberry/classic/telephony/telephony.prop`（已包含在补丁 0005 中）。
+持久化：源码侧对应 `device/blackberry/classic/telephony/telephony.prop`（已包含在补丁 0005 中）。
+手机上同样不能靠直接改 `/vendor/build.prop`（原因与第 1 节相同，写栅栏拒绝回盘，
+重启后变回 `hold`）；需按第 1 节的离线修改 `vendor.img` 方法，把
+`ro.vendor.q20.ril.data_default=hold` 改为 `on`，再用 `dd conv=notrunc` 原地写回。
 保持默认开启后，开机即可按系统设置自动建立数据连接。
 如需恢复 hold：`setprop vendor.q20.ril.data hold`。
+
+注意：`ro.vendor.q20.ril.data_default=on` 会让开机第一分钟就开始建立数据连接
+（上游默认 `hold` 正是为了避开开机初期的 A2/BAM 接管冲突）。若开机后出现
+异常重启/不稳定，优先怀疑这一项，可先改回 `hold` 排查。
 
 ### 验证
 
@@ -130,5 +154,191 @@ svc data enable
   `/dev/rmnet_mux_ctrl` 存在；SIM `LOADED`、LTE `46000`、语音/数据注册 `IN_SERVICE`、
   `VOICE,SMS,VIDEO` + `DATA` 可用；短信收发、移动数据、WiFi 正常；语音因本地无 2G 不可用。
 - 旧文件备份：`/Volumes/BB2DROID/backup-phone-before-telephony/`（旧 boot.bundle、
-  emmc.map、sums）。重新刷入原始 release 镜像会丢失本机 `/vendor` 上直接做的
+  emmc.map、sums）。重新刷入原始 release 镜像会覆盖本机离线改到 `vendor.img` 的
   WiFi/数据修复；重新构建时请应用 `patches/0005-...`。
+
+## 6. 时间不同步（默认 NTP 服务器不可达）
+
+- 现象：系统时间错误（实测慢约 3h40m），`auto_time=1` 但不会自动校正。
+- 根因：Android 默认 NTP 服务器 `time.android.com`（解析到 216.239.35.8）在当前网络
+  UDP/123 超时，logcat 有 `SntpClient: request time failed:
+  java.net.SocketTimeoutException`；而 `ntp.aliyun.com` 可达。
+- 修复（无需改镜像，保存在 userdata 的设置数据库，重启保持）：
+
+  ```sh
+  settings put global ntp_server ntp.aliyun.com
+  settings put global auto_time 1
+  ```
+
+  时区保持 `persist.sys.timezone=Asia/Shanghai`。
+- 验证：设置后立即同步正确；重启后 `settings get global ntp_server` 仍为
+  `ntp.aliyun.com`，`date` 显示正确时间。
+
+## 7. 拔掉 USB 线仍显示充电 / USB 调试
+
+- 根因同 `work/battery-check/fix.md` 的「USB VBUS 同步」：之前手机运行的 telephony 测试
+  内核构建时间早于 VBUS 同步代码，不含 `q20_usb_set_vbus()` / `q20b_usb_sync()`。
+- 修复：用更新后的 `board-q20-usb.c`、`board-q20-batt.c` 重新编译
+  `q20_android_test_defconfig`，生成 `work/kernel-build/bundle-telephony-vbus/boot.bundle`
+  （sha256 `342008d8cd2f26b93c9dc4512edf38c01603c58ded12224f5bafe67c6bd30188`，size `5566932`）。
+  重启进 BB10（`marker next-bbos` + reboot；不要按住音量下键，那会跳过 autostart hook。
+  若 Mac 侧 `en8/en9` 为 inactive 且没有 `169.254.0.2`，保持 BB10 开机并拔插一次 USB 线，
+  让 NCM 链路重新协商；之后确认 root v4 通知并用 root SSH），用 root SSH 覆盖
+  `/var/addons/bb2droid/state/boot.bundle`，并把 `/var/addons/bb2droid/data/sums` 的
+  `bundle=` 行更新为 `342008...:5566932`，再 `boot-chooser.sh go`。
+- 验证：`cat /proc/version` 为 `#3 SMP PREEMPT Sun Dec 20 02:21:45 CST 2026`；
+  拔线后 dmesg 出现 `q20: usb: VBUS gone`、`q20: batt: usb online 0`，插回出现
+  `VBUS present`、`usb online 1`；充电和 USB 调试通知随拔插消失/恢复。
+  后续的最终版内核 #4（`bundle-telephony-ccadc`）已包含本修复。
+
+## 8. 插电但显示「未充电」/ 硬件测试电流与充电计数为 `?`
+
+- 现象：USB 已连接但 Android 停在 93%「未充电」；硬件测试-电池页「电流 `?`、
+  充电计数 `?`、充电中 否」。
+- 根因：没有电量计芯片，旧代码只能用加载电压（`VDD_MAX - 50 mV` 两次）判满，
+  带载时内阻抬压导致电池未充满就误停并进入 rest；同时 power_supply 的
+  `CURRENT_NOW/CURRENT_AVG/CHARGE_COUNTER` 都读不到电量计而返回 0。
+- 修复：`board-q20-batt.c` 无电量计分支改用 PMIC CCADC 实时电流
+  （`q20f.cc_ma`），要求 `10 mA < 电流 < 125 mA` 且电压 `>= VDD_MAX - 50 mV`
+  连续两次才判满；`POWER_SUPPLY_PROP_CURRENT_NOW/CURRENT_AVG` 回退到 CCADC 电流，
+  `CHARGE_COUNTER/CHARGE_FULL` 按 2515 mAh 换算。
+- 新内核 bundle：`work/kernel-build/bundle-telephony-ccadc/boot.bundle`
+  （sha256 `4bb8489552ae1a8257e9555bafe8876bf35215cfb8af3e981d9825e4784e704a`，
+  size `5569020`），已写入 `state/boot.bundle` 并更新 `data/sums` 的 `bundle=`。
+- 验证：内核 `#4 SMP PREEMPT Sun Dec 20 05:52:14 CST 2026`；启动后接管充电，
+  CCADC 电流 193→11 mA，120 s 时 `cell 4315 mV` 判定 end of charge 并进入 rest；
+  `capacity=100`、Android `status=FULL level=100`、`Charge counter=2515000`，
+  `current_now` 约 1 mA。
+
+## 9. 刷内核 bundle 的注意事项（pathtrust）
+
+- BB10 每次启动后，`/var/addons/bb2droid/data/` 下的工具必须等 AutoRoot 把
+  `data/trusted` 注册进 pathtrust 后才能执行；**注册前直接执行 `sha256-file` 会让它
+  在整个本次启动内被永久拒绝（EPERM）**，随后 boot-chooser 会报
+  `sha256 unreadable`、无法切换 Android。
+- 正确流程：上传 `state/boot.bundle`、更新 `data/sums` 后先只查询
+  `/proc/boot/pathtrust -t /var/addons/bb2droid/data/sha256-file` 返回 0，再运行
+  `sh boot-chooser.sh status/go`；若已误触导致本次启动被拦截，需要重启 BB10
+  （`sh boot-chooser.sh restart` 或彻底断电）清除拦截。
+- 打包新 bundle：应使用 `/private/tmp/bb2droid-upstream` 完整仓库的
+  `bb10/loader/make-boot-bundle.sh`；若 `bb10/payload/out/payload.bin` 丢失，可用上一版
+  `boot.blob` 把 `[0x1c, 0x200)` 清零还原成模板。当前测试内核需显式传
+  `make ... CC=arm-linux-gnueabi-gcc zImage`，否则 `gcc-wrapper.py` 的 Python 2 语法在
+  VM 的 Python 3.12 下会失败。
+
+## 10. 无通知但 LED 一直闪红灯
+
+- 现象：Android 没有任何通知，顶部 LED 仍持续红色闪烁。
+- 根因：电话版自定义 boot 配置的 cmdline 漏了 `q20_led=on`，内核 LED 驱动
+  （`CONFIG_Q20_LED=y`，patch 0186）不接管，BB10 留下 `0x12D 0x07` 的红灯闪烁
+  状态一直保留，Android lights HAL 也没有 `red/green/blue` 节点可用。
+- 修复：在 telephony boot 配置里加入 `q20_led=on`；原 cmdline 已 1023 字节超限，
+  去掉非关键的 `androidboot.q20.headless=0` 后为 987 字节。
+- 新 bundle：`work/kernel-build/bundle-telephony-ccadc-led/boot.bundle`
+  （sha256 `bf10e9729d3e23d6af5867fd5604f9502ff32cdd33a35fe2555c866d643e6c34`，
+  size `5569004`，配置文件 `bundle-telephony-ccadc/telephony-dev-emmc-led.json`），
+  已刷入 `state/boot.bundle` 并更新 `data/sums`。
+- 验证：`/proc/cmdline` 含 `q20_led=on`，内核仍为 `#4 ... 05:52:14`；dmesg
+  `q20: led: probe ... gates cleared ok`；`/sys/class/leds/` 出现 `red/green/blue`，
+  三者 `brightness` 均为 0，红灯熄灭。
+
+## 11. 按键灯用户开关（总开关 / 超时 / 亮度 / 触摸联动）
+
+- 内核 `board-q20-input.c` 的 `q20_kbl_store` 原只支持启动参数 `off`，运行时写 `off` /
+  `touch=off` 会失败。新内核补上运行时 `off` 与 `touch=on|off`，复用原有 `auto`、
+  `secs=`、`level=`、`hal`。
+  新 bundle：`work/kbl/boot.bundle`
+  （sha256 `972c8e281f6f81667b63c3d34606b951c6dfb14d8a807b7a0b874919faa2d2a3`，
+  size `5567324`，内核 `#5 SMP PREEMPT Sun Dec 20 06:52:32 CST 2026`）。
+- `vendor.img` 离线修改（`~/Downloads/q20-vendor-work/vendor-kbl.img`，
+  sha256 `bea50c809ed9d0e8c7bc3457fe46ca2ba318e5c31f532a8df6c9e17be6c73368`，
+  原始 `vendor-fixed.img` 备份在 `work/kbl/orig` 与 `~/Downloads/q20-vendor-work/`）：
+  - `q20-keys.sh` 增加 `build_kbl` / `apply_kbl`：读
+    `persist.q20.kbl.enabled|secs|level|touch`；`enabled=0` 写
+    `off secs=… level=… touch=…`，否则写 `secs=… level=… touch=… auto`；
+    空属性默认 `enabled=1 secs=5 level=255 touch=on`。
+  - `init.classic.rc` 增加 4 条 `on property:persist.q20.kbl.*=*` 触发
+    `start q20-keys-apply`。
+- Q20Keys：`work/kbl/Q20Keys-kbl.apk`（`versionName=11-kbl`，`versionCode=31`，
+  sha256 `f425725980d5f60670741523ccb0be1eb1e3cb3e85856b5c22059a4d0c4a9a79`），
+  列表顶部新增“键盘灯 / 点亮时长 / 亮度 / 触摸屏幕点亮键盘”四行。
+- 写入手机步骤：BB10 root SSH 覆盖 `/var/addons/bb2droid/state/boot.bundle` 并更新
+  `data/sums` 的 `bundle=`；用 `dd of=/var/bb2droid/emmc/vendor.img ibs=65536
+  obs=1048576 conv=notrunc < vendor-kbl.img` 原地写回（extent 不变，`boot-chooser.sh
+  status` 显示 `emmc map ok`）；`boot-chooser.sh go` 回 Android。
+- 验证：新内核 `#5`，`sys.boot_completed=1`；运行时 `setprop persist.q20.kbl.enabled 0`
+  → `off ... now 0`，恢复 1 → `auto ... now 255`；`secs=10 level=128 touch=off` →
+  `auto secs=10 touch=off level=128 now 128`，`writes` 递增且 `errors 0`；
+  Q20Keys UI 显示“开启 / 5 秒 / 100% / 开启”。注意串口脚本会把命令转小写，
+  `am start -n org.q20.keys/.MainActivity` 需用 `printf` 转义大写字母。
+
+## 12. BB10 进 root 后 USB 网卡仍 inactive（Mac 侧）
+
+- 现象：BB10 已出 root v4 通知、USB 已枚举为 `0FCA:8017` 且出现 `en8/en9`，但两者
+  `status: inactive`、`media: autoselect (none)`，没有 `169.254.0.2`，SSH 超时。
+- 原因/修复：Mac 侧 NCM 链路未重新协商；保持 BB10 开机并**拔插一次 USB 线**即可。拔插后
+  `en8` 变为 active 并拿到 `169.254.0.2/30`，SSH 立即恢复。
+- 教训：不要按音量下键开机——该键同时是 autostart hook 的跳过键，会跳过 AutoRoot 链；
+  即使按了，在 BB10 解锁后手动打开 BlackBerry World 也能重新触发 root 链。
+  另：判断 USB 是否连接要用 `ioreg -p IOUSB` 看 `BlackBerry`，`system_profiler` 在本机
+  可能返回空，不能作为“未连接”的依据。
+
+## 13. IMS/VoLTE：让 imsd 守护进程在 IPv6 下工作（通话接入的基础）
+
+### 背景
+
+`tools/ims-probe` 的 `ims-call` 手工验证过电信 VoLTE（注册 + 通话），但真正接入 Android
+电话框架要用的是守护进程 `imsd`：它保持注册、收发呼叫，并由 Unix socket
+（`/data/local/modem/imsd.sock`）接受命令，upstream 明确把它定位为“Android 侧 IMS 服务
+的对话方”。电信 IMS 是 IPv6-only，而 `imsd` 原本拒绝 IPv6，所以先补齐这部分。
+
+### 补丁内容（`patches/0006-ims-probe-ipv6-daemon.patch`）
+
+在 `tools/ims-probe/` 根目录 `git apply -p1`。三处改动：
+
+- `imsd.c`：不再拒绝 `-6`；`main` 在解析参数后用 `v6 = O.want6 || O.pcscf_is6` 提前确定
+  地址族（否则首次注册前的 `env_peek()` 走 IPv4 分支，永远报 `ims_data_call_down`）。
+- `imsd.c`：`env_peek()` 除 `STATE=up` / `IFACE=` 外同时解析 `IPV6=`，`v6` 时与
+  `E.ip6` 比较（`E.ip6` 未就绪时只要求文件里有地址）；新增 `iface_has6()`
+  （`getifaddrs`），`env_watch()` 在 IPv6 下用它判断 `interface_address_lost`。
+- `ims-common.h`、`ims-call.c`：2026-12-20 上一轮的 IPv6 补丁（IPv6 的 XFRM SA/policy、
+  `-6`、SDP `IN IP6`、IPv6 RTP/RTCP、200 OK 后取 P-Associated-URI 作为公共 IMPU、
+  CS_INVITING 阶段对 UPDATE 回 200），一并归档在本补丁里。
+
+### 构建与部署
+
+```sh
+cd tools/ims-probe
+BB2DROID_NDK_BIN=/private/tmp/android-ndk-r23c/toolchains/llvm/prebuilt/darwin-x86_64/bin ./build.sh
+```
+
+部署走 WiFi + toybox `nc`（比串口快，几秒完成）：手机侧
+`(nc -l -p 5566 > /data/local/tmp/imsd.new) &`，Mac 侧
+`nc -w 8 <手机IP> 5566 < out/imsd`，再 `mv`/`chmod 755`。串口 shell 会把输入转小写，
+命令全用小写。
+
+### 实测（2026-12-20，SQC100-5 + 电信 46011）
+
+- IMS PDN 重新拉起：`qmi-query-ims data -d /dev/smdcntl1 -a ims -I -f 6 -i rmnet1 -H 600
+  -o /data/local/modem/qmi-ims.env &`，得到新的 `IPV6` 与 `PCSCF6`（profile 14）。
+- `imsd -6 -d /dev/smdcntl2 -e /data/local/modem/qmi-ims.env -i rmnet1
+  -u /data/local/modem/imsd.sock`：初始 REGISTER 1329 B 走 TCP → 401
+  （AKAv1-MD5）→ AKA 成功 → 4 SA/4 policy → 受保护 REGISTER 1636 B → 200 OK，
+  `registration state=registered`。
+- `imsd -X dial -c number.txt`：`dialing` → `alerting`（amr-wb）→ `active` →
+  对方挂断 `remote_hangup`，通话 19.5 s；`rtp sent=465 recv=1339 lost=0`，
+  音频 11 个控件全部设置成功、结束后全部还原。即守护进程路径的 VoLTE 语音已打通。
+
+### 注意事项
+
+- **IMS PDN 必须是活的**：`qmi-query` 被 kill 后 `rmnet1` 上仍留着旧 IPv6 地址，但
+  bearer 已经没了（`ping6` 报 Network is unreachable），此时 UDP/TCP 注册都只会超时。
+  先重启 `qmi-query-ims`，确认 `qmi-ims.env` 的 `IPV6`/`PCSCF6` 是新的再启动 `imsd`。
+- **传输方式用默认 auto**：`-T udp` 时 INVITE 约 1914 B > MTU，`dial` 返回
+  `reason=not_sent`；默认 auto 会因报文过长自动改走 TCP，实测新的 P-CSCF 上 TCP 正常。
+- 200 OK 里没给 `Expires`、`expires_from=expires_header` 解得 `expires=0`，守护进程仍
+  按自己的定时续注册；后续长时间挂机需观察是否提前重注册。
+- 目前仍是命令行驱动：`imsd -X dial|answer|hangup|audio|volume|dtmf`。下一步是把这些
+  socket 命令接到 Android 电话框架（自管理 ConnectionService 的应用，或 vendor 里用
+  init 起 `imsd`），再做 IMS 短信（SIP MESSAGE）。
+

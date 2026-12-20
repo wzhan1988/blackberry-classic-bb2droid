@@ -32,7 +32,8 @@ work/zh-source/
     ├── 0002-mora10-zh-rCN.patch
     ├── 0003-q20-hwtest-zh-rCN.patch
     ├── 0004-q20-keys-zh-rCN.patch
-    └── 0005-device-tree-wifi-cal-and-data-default.patch
+    ├── 0005-device-tree-wifi-cal-and-data-default.patch
+    └── 0006-ims-probe-ipv6-daemon.patch
 ```
 
 ## 汉化内容
