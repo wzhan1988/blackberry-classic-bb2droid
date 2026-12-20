@@ -71,6 +71,10 @@ public final class Ims {
     public volatile String lastCause = "none";
     public volatile int lastSipStatus;
     public volatile String lastNumber = "";
+    // what the system call log needs: whether it was answered and how long it lasted
+    public volatile String lastDirection = "mo";
+    public volatile boolean lastAnswered;
+    public volatile long lastDurationSec;
 
     // the last refusal, for a toast
     public volatile String lastError = "";
@@ -240,7 +244,11 @@ public final class Ims {
                 lastCause = get(kv, "cause", "none");
                 lastSipStatus = getInt(kv, "sip_status", 0);
                 lastNumber = num.length() > 0 ? num : number;
+                direction = get(kv, "direction", direction);
                 lastEndMs = System.currentTimeMillis();
+                lastDirection = direction;
+                lastAnswered = callStartMs > 0;
+                lastDurationSec = lastAnswered ? Math.max(0, (lastEndMs - callStartMs) / 1000) : 0;
             }
             callId = id;
             call = false;

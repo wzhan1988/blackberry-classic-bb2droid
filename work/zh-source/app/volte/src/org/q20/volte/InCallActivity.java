@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -353,6 +354,15 @@ public class InCallActivity extends Activity implements Ims.Listener {
             return "媒体中断";
         }
         return "呼叫失败";
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_ENDCALL) {
+            Ims.I.hangup();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override

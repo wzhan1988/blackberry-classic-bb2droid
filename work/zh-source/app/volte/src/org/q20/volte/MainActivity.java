@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.CallLog;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -36,6 +37,8 @@ public class MainActivity extends Activity implements Ims.Listener {
     private final StringBuilder number = new StringBuilder();
     private int openedCallId;
     private long seenErrorAt;
+    private boolean callKeyDown;
+    private boolean callKeyLong;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,6 +46,7 @@ public class MainActivity extends Activity implements Ims.Listener {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(build());
         Ims.I.start();
+        TelecomBridge.init(this);
         startService(new Intent(this, ImsService.class));
         handleIntent(getIntent());
     }
@@ -67,6 +71,17 @@ public class MainActivity extends Activity implements Ims.Listener {
         LinearLayout.LayoutParams blp = Ui.lp(Ui.dp(this, 84), Ui.dp(this, 26), 0f);
         blp.setMargins(Ui.dp(this, 6), 0, 0, 0);
         head.addView(backToCall, blp);
+
+        Button history = Ui.button(this, "记录", Ui.KEY, 12);
+        history.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, HistoryActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams hlp = Ui.lp(Ui.dp(this, 58), Ui.dp(this, 26), 0f);
+        hlp.setMargins(Ui.dp(this, 6), 0, 0, 0);
+        head.addView(history, hlp);
         root.addView(head);
 
         numberView = Ui.text(this, "", 30, Ui.TEXT);
@@ -170,6 +185,13 @@ public class MainActivity extends Activity implements Ims.Listener {
             openCallUi();
             return;
         }
+        if (TelecomBridge.placeCall(this, n)) {
+            // Telecom takes the call: its in-call screen and call log replace the screens of
+            // this app
+            number.setLength(0);
+            showNumber();
+            return;
+        }
         if (!Ims.I.dial(n)) {
             toast("发送失败");
             return;
@@ -229,7 +251,7 @@ public class MainActivity extends Activity implements Ims.Listener {
         super.onResume();
         Ims.I.addListener(this);
         refresh();
-        if (Ims.I.isIncoming() && Ims.I.callId != openedCallId) {
+        if (!TelecomBridge.isReady() && Ims.I.isIncoming() && Ims.I.callId != openedCallId) {
             openedCallId = Ims.I.callId;
             startActivity(new Intent(this, IncomingActivity.class));
         }
@@ -244,7 +266,8 @@ public class MainActivity extends Activity implements Ims.Listener {
     @Override
     public void onImsChanged() {
         refresh();
-        if (Ims.I.call && !Ims.I.isIncoming() && Ims.I.callId != openedCallId) {
+        if (!TelecomBridge.isReady() && Ims.I.call && !Ims.I.isIncoming()
+                && Ims.I.callId != openedCallId) {
             openedCallId = Ims.I.callId;
             startActivity(new Intent(this, InCallActivity.class));
         }
@@ -356,9 +379,18 @@ public class MainActivity extends Activity implements Ims.Listener {
             }
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-                || keyCode == KeyEvent.KEYCODE_CALL) {
+        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             dial();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_CALL || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
+            // short press dials, long press redials the last outgoing call; onKeyUp and
+            // onKeyLongPress decide which
+            if (event.getRepeatCount() == 0) {
+                callKeyDown = true;
+                callKeyLong = false;
+                event.startTracking();
+            }
             return true;
         }
         char c = event.getNumber();
@@ -367,5 +399,47 @@ public class MainActivity extends Activity implements Ims.Listener {
             return true;
         }
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_CALL || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
+            callKeyDown = false;
+            callKeyLong = true;
+            redial();
+            return true;
+        }
+        return super.onKeyLongPress(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_CALL || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
+            boolean wasDown = callKeyDown;
+            callKeyDown = false;
+            if (wasDown && !callKeyLong) {
+                if (number.length() == 0) {
+                    redial();
+                } else {
+                    dial();
+                }
+            }
+            callKeyLong = false;
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
+    }
+
+    /** Fills the number of the last outgoing call and dials it. */
+    private void redial() {
+        String last = CallLogStore.lastNumber(this, CallLog.Calls.OUTGOING_TYPE);
+        if (last.length() == 0) {
+            toast("没有去电记录");
+            return;
+        }
+        number.setLength(0);
+        number.append(last);
+        showNumber();
+        dial();
     }
 }

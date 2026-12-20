@@ -43,14 +43,19 @@ xargs -0 "$JAVAC" -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" \
 "$BT/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 
 ks="$here/keys/q20-volte.jks"
-if [ ! -f "$ks" ]; then
-    mkdir -p "$here/keys"
-    "$KEYTOOL" -genkeypair -keystore "$ks" -alias q20 -keyalg RSA -keysize 2048 \
-        -validity 10000 -storepass q20volte -keypass q20volte \
-        -dname "CN=Q20 VoLTE, OU=dev, O=bb2droid, C=CN" >/dev/null 2>&1
-fi
+if [ -n "$PLATFORM_PK8" ] && [ -n "$PLATFORM_CERT" ]; then
+    "$BT/apksigner" sign --key "$PLATFORM_PK8" --cert "$PLATFORM_CERT" \
+        --out "$here/out/q20-volte.apk" "$out/aligned.apk"
+else
+    if [ ! -f "$ks" ]; then
+        mkdir -p "$here/keys"
+        "$KEYTOOL" -genkeypair -keystore "$ks" -alias q20 -keyalg RSA -keysize 2048 \
+            -validity 10000 -storepass q20volte -keypass q20volte \
+            -dname "CN=Q20 VoLTE, OU=dev, O=bb2droid, C=CN" >/dev/null 2>&1
+    fi
 
-"$BT/apksigner" sign --ks "$ks" --ks-pass pass:q20volte --key-pass pass:q20volte \
-    --out "$here/out/q20-volte.apk" "$out/aligned.apk"
+    "$BT/apksigner" sign --ks "$ks" --ks-pass pass:q20volte --key-pass pass:q20volte \
+        --out "$here/out/q20-volte.apk" "$out/aligned.apk"
+fi
 "$BT/apksigner" verify "$here/out/q20-volte.apk"
 ls -l "$here/out/q20-volte.apk"

@@ -395,3 +395,192 @@ BB10 → `boot-chooser.sh go` 冷启动后，不做任何人工干预：
 
 两者都不依赖那个容易 inactive 的 USB 网卡（见第 12 节）。
 
+
+## 15. IMS 短信（SMS over IMS）：`sms send` 与收短信
+
+### 背景
+
+CS 短信被 modem 拒绝（`Q20RIL: send_sms: refused (qmi error 56)`），
+`ImsSmsDispatcher isAvailable: up=false`，所以短信只能走 IMS：SIP `MESSAGE` +
+`Content-Type: application/vnd.3gpp.sms`，正文是 TS 24.011 的 RP 消息包着 TS 23.040 的
+TPDU（TS 24.341）。`imsd` 已经保持注册、有受保护的端口和安全协商，短信接在它上面。
+
+### 改动
+
+- `ims-call.c`：新增一个事务种类 `K_MESSAGE`（重传、超时与原语相同）和回调
+  `hk_message`；`respond()` 现在可以回二进制正文和非 SDP 的 `Content-Type`
+  （RP-ACK 用）。
+- `ims-common.h`：REGISTER 的 Contact 加 `+g.3gpp.smsip`（24.341 5.3.2.2，网络据此
+  才允许把短信投递给这个注册）；只加在 REGISTER，不加在 INVITE/SUBSCRIBE 的 Contact。
+- `imsd.c`：
+  - `sms send number=N text=T [smsc=S] [uri=U]`：RP-DATA（MS→网络）+ SMS-SUBMIT
+    （TP-DCS 00 七位字母表、相对有效期 24 小时、号码在 TP-DA），RP-DA 是短信中心。
+    MESSAGE 的 Request-URI/To 默认 `tel:S;phone-context=<home domain>`，可用 `uri=` 覆盖。
+    文本按控制 socket 的规矩转义（空格 `%20`，其它非可打印 ASCII 用 `%XX`）。
+  - 收到 `MESSAGE`：RP-DATA（网络→MS）里的 SMS-DELIVER 解出号码与文本，回 200，
+    发 `sms state=received from=... text=...` 事件，再回一个带 RP-ACK 的 MESSAGE 给
+    网络的地址（P-Asserted-Identity），带 `In-Reply-To` 与同一个 RP-Message Reference。
+    网络的 RP-ACK/RP-ERROR（提交报告）回 200，只打印 `IMSD sms report=ack|error`。
+  - `202 Accepted` → `sms state=sent`，其它最终应答 → `state=failed sip_status=`；
+    同一时间只发一条。
+- README 的 socket 协议、事件表和“没有做”的清单同步更新（UCS2/中文、长短信拼接未做）。
+
+### 主机测试
+
+`hosttest/fake_mt.py` 增加 `on_message`（202）与 `sms_deliver()`；
+`test_imsd.py` 的 `test_short_messages_sent_and_received` 断言两件事，字节级：
+
+- 发出的 MESSAGE：`tel:+86...;phone-context=<home domain>`，正文
+  `00 00 00 08 91 ... 18 11 00 0b 81 ... 00 00 a7 0b e8 32 ...`（RP-DATA + SMS-SUBMIT
+  + 七位打包的 “hello world”）；
+- 收到的 MESSAGE：回 200、事件 `sms state=received from=+861... text=hi`、回程 RP-ACK
+  正文 `02 04`，Request-URI 是网络地址。
+
+顺带修了两处上一轮 IPv6 改动留下的旧断言（`-6`、`-p [::1]` 现在是被接受的选项，
+不再是 usage 错误）。`test_ims_reg.py` 里 `test_ipv6_pcscf_from_pco_stops_after_the_challenge`
+仍按旧行为期望 `rc=13`（现在 IPv6 注册能走通），这一条尚未更新。
+
+### 部署与实测
+
+`/data/local/tmp/imsd`（sha256 `0d8774c5…`，790732 B，两次构建逐字节相同）推到手机，
+按 `q20-imsd.sh` 的参数手动拉起，`registration state=registered`。
+
+实测（电信 46011，短信中心 `+8613334262200`）：
+
+- 先用一条无效地址（`uri=tel:1;phone-context=a`）做零费用路由探测：网络回
+  `202 Accepted`，随后 `IMSD sms report=error`（SMSC 拒绝 RP-DATA），说明 SIP 通道、
+  `application/vnd.3gpp.sms`、安全协商和报告回路都正常。
+- 再发真实号码：`sms send number=19526293428 text=hello smsc=+8613334262200`
+  → `ok cmd=sms id=2` → `sms id=2 state=sent sip_status=202` → 随后
+  `IMSD sms report=ack`。默认的 `tel:<短信中心>;phone-context=<home domain>` 形式被
+  电信接受，短信已提交成功。
+
+### 固化进 vendor 镜像
+
+在 BB10 里把手机上的 `/var/bb2droid/emmc/vendor.img` 拉回本机（`rootssh 'cat …'`），
+用 `e2tools` 直接改镜像（不需要 Linux VM）：
+
+```
+e2cp -P 755 -O 0 -G 0 out/imsd vendor-ims.img:/bin/imsd
+```
+
+`e2fsck -fn` 干净（450 个文件、12004 块，比原来多 17 块），再用
+`dd of=/var/bb2droid/emmc/vendor.img ibs=65536 obs=1048576 conv=notrunc` 原地写回，
+`sha256-file` 与 `emmc-map --offset 2883584 verify` 都通过（镜像 sha256 `269e64…`）。
+冷启动后 `/vendor/bin/imsd` 是新的，`q20-imsd.sh` 自动拉起并注册，`sms` 命令可用。
+
+注意两点：
+
+- 写镜像、`boot-chooser.sh go` 必须在 BB10 里做；中途不要按音量键，否则开机选择器
+  会停在 BB10（看起来像“切不过去”，其实镜像没问题）。
+- 这轮连续重启后 modem 一度停在 GSM、`REG_DENIED`，`rmnet0` 没有地址，开机脚本
+  因此一直等待；**断电重启（不是 reboot）** 后 LTE 与数据恢复，`imsd` 自动起来。
+
+### 下一步
+
+- 收短信：网络投递的 `MESSAGE` 会回 200、发 `sms state=received` 事件并回 RP-ACK，
+  已由主机测试覆盖；真机收到需要别人给这台 Q20 发一条（号码待确认）。
+- 把 `sms` 命令接到 Android 短信界面/自建 App（`sms send` 已可用）。
+
+## 16. 接入官方电话框架：Telecom 通话账号（ConnectionService）
+
+目标：通话界面、来电界面和通话记录都由 LineageOS 官方的 Dialer/Telecom 负责，
+`app/volte` 只做 IMS 后端。
+
+### 结构
+
+- `TelecomBridge`：注册一个 `CAPABILITY_CALL_PROVIDER` 的 PhoneAccount
+  （`org.q20.volte/.Q20ConnectionService`），并把它启用、设为默认呼出账号。
+- `Q20ConnectionService` / `Q20Connection`：Telecom 的通话接口，把拨出、接听、
+  拒接、挂断、保持、DTMF、音频路由转到 `imsd` 的 socket 命令。
+- `ImsService`：来电时改为 `TelecomManager.addNewIncomingCall`，不再弹自研的全屏
+  来电页；通话结束不再自己写 CallLog（由 Telecom 写，避免重复）。
+- 自研的拨号页/通话页保留，只在 Telecom 不可用时兜底。
+
+### 两个必须的额外条件
+
+1. **账号默认是 disabled 的**：AOSP `PhoneAccountRegistrar` 只给 SIM 账号默认启用，
+   第三方账号要 `enablePhoneAccount` + `setUserSelectedOutgoingPhoneAccount`，
+   两个都是 `MODIFY_PHONE_STATE` 的隐藏接口。所以 APK 必须用平台密钥签名
+   （`work/systemui-fix/keys/platform.pk8`，`build.sh` 的 `PLATFORM_PK8/PLATFORM_CERT`），
+   并放开隐藏 API：`settings put global hidden_api_policy 1`（userdebug 生效、持久化）。
+   缺一不可，否则 `defaultOutgoing` 会一直是 Telephony，拨号仍走 SIM。
+2. **重装 app 后 `imsd.sock` 属主过期**：`q20-imsd.sh` 启动 imsd 时按
+   `/data/system/packages.list` 里的 UID chown socket（0660）。重装后 UID 变化，
+   旧 socket 仍属旧 UID，app 会报 `Ims: link: IOException: Permission denied`。
+   处理：`kill $(pidof imsd)` 让服务脚本重启 imsd，或重启一次 Android。
+
+### 实测（2026-12-20）
+
+- `dumpsys telecom`：`defaultOutgoing = org.q20.volte/.Q20ConnectionService`，
+  账号 `[X]` 启用。
+- `am start -a android.intent.action.CALL -d tel:19526293428` → Telecom 建立
+  `TC@1 state=DIALING`（`tpac=org.q20.volte`）→ `state=ACTIVE`，通话 19 s，
+  按 `KEYCODE_ENDCALL` 后 `DISCONNECTED`。
+- 前台是官方 `com.android.dialer/com.android.incallui.InCallActivity`，
+  免提/静音按钮驱动 Telecom 的 CallAudioState（日志可见 EARPIECE→SPEAKER、
+  MUTE_ON），并在 `onCallAudioStateChanged` 里同步到 imsd。
+- 系统 CallLog 自动新增 `number=19526293428, type=2, duration=19`（去电）。
+- 待验证：来电（需要另一部手机拨入）、通话音频实听、重启后账号是否自动恢复。
+
+## 17. 通话中麦克风不收音（听筒正常）
+
+### 现象
+
+VoLTE 通话听筒正常，但对方听不到本机声音；`imsd.log` 在通话结束时
+`IMSD audio capture=ok ... peak=` 很低（异常那次 peak=2493，接近底噪），
+`encoded frames=... speech=57`，DTX 下几乎没有语音帧发出。
+
+### 排查结论（逐项）
+
+1. 权限：与麦克风无关。本机音频由 `imsd` 直接读 ALSA 送 RTP，不经过
+   `AudioRecord`，所以 app 不需要 `RECORD_AUDIO`；`dumpsys audio` 也没有
+   recorder 被拒的记录。
+2. 输入设备/路由：`/data/local/modem/audio.txt` 的 capture 11 项在通话开始时
+   由 imsd 写入成功（`controls_set=11 controls_failed=0`），采集帧数正常
+   （`frames=192320` 说明 PCM 在持续读），只是信号电平极低。
+3. 音量/静音：`dumpsys audio` 显示 `mic mute FromApi=false`，排除系统级默认静音。
+4. 第三方软件：设备上没有任何音频管理类 app（`pm list packages` 只有
+   `soundpicker`）。
+5. 硬件：正常说话时 `capture peak=14750`（满幅 32768 的 45%），硬件无故障。
+
+### 根因（已用抓包证明：不在手机侧）
+
+早期怀疑"通话中按了静音，HAL 把 `DEC3 Volume` 写成 0"——已排除：
+`Voice_Tx Mixer SLIM_0_TX_Voice=0` 写进 audio.txt（`controls_set=12`）后问题不变。
+
+在 `rmnet1` 上抓 RTP/SIP 并解码，得到以下硬证据：
+
+1. 采集：双方安静时 `capture peak=1341`，说话时 8506～14750，跟随语音变化。
+2. 上行 RTP：设备 → 对端稳定每 20ms 一包，`46190 → 26230`（与 SDP 完全一致），
+   `amr_pack` 输出 `f1 44 ...` = CMR=15 + TOC(F=0,FT=2,Q=1) + 32B，即合法的
+   AMR-WB 12.65k 带宽高效帧，与 answer 的 `octet-align=0;mode-set=0,1,2` 一致。
+3. SDP：offer/answer 均为 `a=sendrecv`、`m=audio 46190 RTP/AVP 115 119`、
+   `c=IN IP6 240e:f8:f805::10`，方向、端口、编解码都对。
+4. 把上行负载解成 WAV（`work/q20-audio-debug/q20-uplink.wav`）能听到本机说话声，
+   RMS 578、峰值 7958，确认发出去的就是用户语音。
+
+所以手机侧的采集、编码、打包、端口协商、发送全部正常；对方完全听不到，
+问题落在电信 IMS 媒体面/对端的转发与解码，不在 Q20 本地。
+
+### 修复
+
+UI 侧只保留必要改动（不要向 imsd 发 `audio output=`/`mute`，否则会打断声卡路由；
+裸 `audio` 命令也会返回 `bad_output`）。音频链路的补救方向：
+
+- 关 DTX（`imsd -n`）后重测，排除网络对 SID/NO_DATA 帧的处理差异。
+- 换移动/联通卡或换对端号码复测，确认是否为电信这条 IMS 链路的单向限制。
+- 若确认是网络侧，需要走运营商侧或改用 CS 回落（本机无 2G 覆盖，暂不可行）。
+
+### 验证方法
+
+```
+# 抓 SDP + RTP（root）
+tcpdump -i rmnet1 -w /data/local/tmp/all.pcap
+# 看端口与方向
+strings all.pcap | grep -a -E 'm=audio|a=sendrecv'
+# 解码上行/下行（脚本见会话记录，按 BE: CMR(4)+TOC(5)+数据）
+```
+
+`imsd.log` 中 `IMSD audio capture=ok ... peak=` 随说话升高即说明采集正常；
+`rtp sent` 与抓包包数应大致相等，否则才是发送侧问题。

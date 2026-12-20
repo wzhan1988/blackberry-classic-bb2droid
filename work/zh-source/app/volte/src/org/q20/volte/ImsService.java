@@ -18,6 +18,7 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.CallLog;
 
 public class ImsService extends Service implements Ims.Listener {
     static final String CH_SERVICE = "service";
@@ -28,10 +29,12 @@ public class ImsService extends Service implements Ims.Listener {
     private NotificationManager nm;
     private boolean wasIncoming;
     private Ringtone ringtone;
+    private long loggedEndMs;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        TelecomBridge.init(this);
         nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         NotificationChannel svc = new NotificationChannel(CH_SERVICE, "通话服务",
                 NotificationManager.IMPORTANCE_LOW);
@@ -149,14 +152,48 @@ public class ImsService extends Service implements Ims.Listener {
     public void onImsChanged() {
         boolean incoming = Ims.I.isIncoming();
         if (incoming && !wasIncoming) {
-            nm.notify(N_CALL, callNotification());
-            startRingtone();
+            if (!(TelecomBridge.isReady()
+                    && TelecomBridge.addIncoming(this, Ims.I.number, Ims.I.callId))) {
+                // no phone account in Telecom: the app shows the call itself
+                nm.notify(N_CALL, callNotification());
+                startRingtone();
+            }
         } else if (!incoming && wasIncoming) {
             nm.cancel(N_CALL);
             stopRingtone();
         }
         wasIncoming = incoming;
+        logFinishedCall();
         nm.notify(N_SERVICE, serviceNotification());
+    }
+
+    /**
+     * One row of the system call log per call that ended while this service was up. The service
+     * is started at boot and kept alive, so a call finished with every screen closed is still
+     * recorded. lastEndMs changes once per call.
+     */
+    private void logFinishedCall() {
+        // A call that went through Telecom is written to the call log by Telecom itself.
+        if (TelecomBridge.isReady()) {
+            return;
+        }
+        long end = Ims.I.lastEndMs;
+        if (end <= 0 || end == loggedEndMs) {
+            return;
+        }
+        loggedEndMs = end;
+        String number = Ims.I.lastNumber;
+        if (number == null || number.length() == 0) {
+            return;
+        }
+        int type;
+        if ("mt".equals(Ims.I.lastDirection)) {
+            type = Ims.I.lastAnswered ? CallLog.Calls.INCOMING_TYPE : CallLog.Calls.MISSED_TYPE;
+        } else {
+            type = CallLog.Calls.OUTGOING_TYPE;
+        }
+        long date = end - Ims.I.lastDurationSec * 1000;
+        CallLogStore.record(this, number, type, date, Ims.I.lastDurationSec);
     }
 
     private void startRingtone() {

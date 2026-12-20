@@ -10,6 +10,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -55,8 +56,7 @@ public class IncomingActivity extends Activity implements Ims.Listener {
         reject.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Ims.I.reject();
-                finish();
+                rejectCall();
             }
         });
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, Ui.dp(this, 64), 1f);
@@ -67,9 +67,7 @@ public class IncomingActivity extends Activity implements Ims.Listener {
         answer.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Ims.I.answer();
-                startActivity(new Intent(IncomingActivity.this, InCallActivity.class));
-                finish();
+                answerCall();
             }
         });
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(0, Ui.dp(this, 64), 1f);
@@ -77,6 +75,35 @@ public class IncomingActivity extends Activity implements Ims.Listener {
         buttons.addView(answer, al);
         root.addView(buttons);
         return root;
+    }
+
+    private void answerCall() {
+        Ims.I.answer();
+        startActivity(new Intent(this, InCallActivity.class));
+        finish();
+    }
+
+    private void rejectCall() {
+        Ims.I.reject();
+        finish();
+    }
+
+    /**
+     * The call key answers and the end key rejects, so that a call can be taken without the
+     * touch screen. The keys are the same ones the dial pad and the call screen handle.
+     */
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_CALL || keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+                || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            answerCall();
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_ENDCALL || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            rejectCall();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
